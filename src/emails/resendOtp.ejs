@@ -1,0 +1,207 @@
+<!-- resendOtp.ejs -->
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Caerus Resend OTP</title>
+    <style>
+      body {
+        font-family: "Gilroy-Semibold", sans-serif;
+        background-color: #ffffff;
+        padding: 20px;
+        margin: 0;
+      }
+      .container {
+        max-width: 600px;
+        max-height: 986px;
+        margin: auto;
+        overflow: hidden;
+      }
+      .header {
+        padding: 20px 40px;
+        text-align: center;
+      }
+      .hero-image {
+        width: 100%;
+        display: block;
+        border-top-left-radius: 12px;
+        border-top-right-radius: 12px;
+      }
+      .content {
+        padding: 15px 15px;
+        height: 330px;
+        color: #1e3c3c;
+      }
+      .content h2 {
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .content p {
+        font-size: 12px;
+        color: #3c4049;
+        line-height: 1.6;
+      }
+      .main-content {
+        width: 555px;
+        height: 590px;
+        border-radius: 12px;
+        background: #ffffff;
+        margin-bottom: 20px;
+        margin-left: 20px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      }
+      .otp-box {
+        font-size: 20px;
+        font-weight: 600;
+        color: #001b4d;
+        margin: 10px 0;
+        letter-spacing: 2px;
+      }
+      .button {
+        display: inline-block;
+        background-color: #007f5f;
+        color: #fff;
+        padding: 12px 24px;
+        border-radius: 5px;
+        text-decoration: none;
+        font-weight: 500;
+        margin: 20px 0;
+      }
+      .footer {
+        background: #ffffff;
+        width: 550px;
+        height: 150px;
+        border-radius: 12px;
+        padding-top: 36px;
+        padding-bottom: 36px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        margin-bottom: 20px;
+        margin-left: 20px;
+        font-size: 12px;
+        color: #5c6370;
+        text-align: center;
+      }
+      .social-icons {
+        margin: 10px 0;
+      }
+      .social-icons img {
+        width: 24px;
+        margin: 0 5px;
+      }
+      .app-badges img {
+        width: 80px;
+        margin: 10px 5px;
+        gap: 10px;
+        justify-items: center;
+        align-items: center;
+        border-radius: 5px;
+      }
+      .footer-term {
+        padding-bottom: 10px;
+        color: #838689;
+      }
+      .footer-term a {
+        color: #007f5f;
+        text-decoration: none;
+        margin: 0 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <!-- Header -->
+      <div class="header">
+        <img
+          src="https://res.cloudinary.com/dp7yrsbnf/image/upload/v1753321850/Group_zxuhq9.png"
+          alt="Caerus Logo"
+          width="120"
+        />
+      </div>
+
+      <main class="main-content">
+        <!-- Hero Image -->
+        <img
+          class="hero-image"
+          src="https://res.cloudinary.com/dp7yrsbnf/image/upload/v1753321713/otp_bmwbin.png"
+          alt="Hero"
+        />
+
+        <!-- Body -->
+        <div class="content">
+          <div class="sub-content">
+            <h2>OTP Resend Request</h2>
+            <p>Hi <%= fullName %>,</p>
+            <p>
+              You recently requested to resend your One-Time Password (OTP).
+            </p>
+
+            <div class="otp-box"><%= otp %></div>
+
+            <p>
+              Please use this OTP to complete your verification process.
+              <br />
+              This code will expire in
+              <strong><%= expiration %> minutes</strong>.
+            </p>
+
+            <p>
+              If you didn’t request a new OTP, you can safely ignore this
+              message.
+            </p>
+
+            <div style="margin-top: 40px">
+              <p>
+                <strong>Stay safe,<br />The Caerus Team</strong>
+              </p>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Footer -->
+      <div class="footer">
+        <div class="social-icons">
+          <img
+            src="https://img.icons8.com/ios-filled/50/000000/facebook-new.png"
+            alt="Facebook"
+          />
+          <img
+            src="https://img.icons8.com/ios-filled/50/000000/twitter.png"
+            alt="Twitter"
+          />
+          <img
+            src="https://img.icons8.com/ios-filled/50/000000/instagram-new.png"
+            alt="Instagram"
+          />
+          <img
+            src="https://img.icons8.com/ios-filled/50/000000/tiktok.png"
+            alt="TikTok"
+          />
+          <img
+            src="https://img.icons8.com/ios-filled/50/000000/youtube-play.png"
+            alt="YouTube"
+          />
+        </div>
+        <p>
+          If you have any questions, feel free to email us at
+          info@caerus.com.<br />
+          All rights reserved.
+        </p>
+        <p class="footer-term">
+          <a href="#">Terms of Use</a> | <a href="#">Privacy Policy</a>
+        </p>
+        <div class="app-badges">
+          <img
+            src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg"
+            alt="Play Store"
+          />
+          <img
+            src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg"
+            alt="Play Store"
+          />
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

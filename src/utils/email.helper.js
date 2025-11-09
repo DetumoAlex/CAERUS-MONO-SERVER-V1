@@ -1,0 +1,276 @@
+const fs = require('fs');
+const path = require('path');
+const ejs = require('ejs');
+require('dotenv').config();
+const nodemailer = require('nodemailer');
+
+// Create Gmail transporter
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+
+/**
+ * Render and send an EJS email template.
+ * 
+ * @param {string} to - Recipient email
+ * @param {Object} data - Data to inject into the EJS template
+ * @param {string} templateName - Filename of the EJS template
+ * @param {string} subject - Email subject line
+ */
+const sendEmailTemplate = async (to, data, templateName, subject) => {
+  const templatePath = path.join(__dirname, '..', 'emails', templateName);
+  console.log("Template path:", templatePath);
+  const template = fs.readFileSync(templatePath, 'utf-8');
+  const html = ejs.render(template, data); // render HTML with user data
+
+  const mailOptions = {
+    from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
+    to,
+    subject,
+    html, // <-- rendered HTML body
+  };
+
+  const info = await transporter.sendMail(mailOptions);
+  return info;
+};
+
+// OTP email
+const sendOtpEmail = async (to, fullName, otp, expiration) => {
+  return await sendEmailTemplate(
+    to,
+    { fullName, otp, expiration },
+    'otpEmail.ejs',
+    'Your Caerus OTP'
+  );
+};
+
+// Account verification success email
+const sendSuccessEmail = async (to, fullName) => {
+  return await sendEmailTemplate(
+    to,
+    { fullName },
+    'welcomeEmail.ejs',
+    'Your Caerus Account is Ready'
+  );
+};
+
+// Resend OTP email
+const sendResendOTPEmail = async (to, fullName, newOtp, expiration) => {
+  return await sendEmailTemplate(
+    to,
+    { fullName, otp: newOtp, expiration },
+    'resendOtp.ejs',
+    'Your Caerus Resent OTP'
+  );
+};
+
+const passwordResetEmail = async (to, fullName, otp, expiration) => {
+  console.log({ fullName, otp, expiration });
+  return await sendEmailTemplate(
+    to,
+    { fullName, otp, expiration },
+    'passwordResetEmail.ejs',
+    'Your Caerus Password Reset Link'
+  );
+};
+
+const resetSuccessful = async (to, fullName) => {
+  return await sendEmailTemplate(
+    to,
+    { fullName},
+    'resetSuccessful.ejs',
+    'Password reset successful'
+  );
+};
+
+/**
+ * Generate email HTML content using EJS template
+ * @param {string} templateName - Name of the EJS template
+ * @param {Object} templateData - Data to pass to template
+ * @returns {Promise<string>} - Rendered HTML content
+ */
+const generateEmailHTML = async (templateName, templateData) => {
+  try {
+    const templatePath = path.join(__dirname, '../emails', `${templateName}.ejs`);
+    const htmlContent = await ejs.renderFile(templatePath, templateData);
+    return htmlContent;
+  } catch (error) {
+    console.error('❌ Error rendering email template:', error);
+    // Fallback to inline HTML if template fails
+    return generateFallbackHTML(templateData);
+  }
+};
+
+/**
+ * Fallback HTML generator if EJS template fails
+ * @param {Object} data - Template data
+ * @returns {string} - Fallback HTML content
+ */
+const generateFallbackHTML = (data) => {
+  return `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="text-align: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 10px 10px 0 0;">
+        <h1 style="margin: 0; font-size: 28px;">🎉 Investment Activated!</h1>
+      </div>
+      
+      <div style="background: #f8f9fa; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e9ecef;">
+        <h2 style="color: #2c5282; margin-top: 0;">Congratulations ${data.userName}!</h2>
+        
+        <p style="font-size: 16px; line-height: 1.6; color: #495057;">
+          Your investment has been successfully activated by our admin team. We're excited to have you on this journey!
+        </p>
+        
+        <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #38a169; margin: 20px 0;">
+          <h3 style="color: #2c5282; margin-top: 0;">Investment Details:</h3>
+          <p><strong>Amount:</strong> $${data.investment.amount.toLocaleString()}</p>
+          <p><strong>Plan:</strong> ${data.investment.plan || 'Standard Plan'}</p>
+          <p><strong>Investment ID:</strong> ${data.investment._id}</p>
+          <p><strong>Activation Date:</strong> ${new Date(data.investment.activatedAt).toLocaleDateString()}</p>
+        </div>
+        
+        <p style="font-size: 16px; line-height: 1.6; color: #495057;">
+          Please find your official investment certificate attached to this email. Keep this document safe for your records.
+        </p>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${data.dashboardUrl || '#'}" style="background: #38a169; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">
+            View Dashboard
+          </a>
+        </div>
+        
+        <p style="font-size: 14px; color: #6c757d; border-top: 1px solid #dee2e6; padding-top: 20px; margin-top: 30px;">
+          If you have any questions, please don't hesitate to contact our support team.
+        </p>
+      </div>
+    </div>
+  `;
+};
+
+/**
+ * Send certificate email with attachment
+ * @param {string} userEmail - Recipient email address
+ * @param {string} userName - Recipient name
+ * @param {Object} investmentData - Investment details
+ * @param {string} certificatePath - Path to certificate PDF
+ * @param {Object} options - Additional email options
+ * @returns {Promise<Object>} - Email sending result
+ */
+const sendCertificateEmail = async (userEmail, userName, investmentData, certificatePath, options = {}) => {
+  try {
+    const transporter = createTransporter();
+    
+    // Prepare template data
+    const templateData = {
+      userName: userName || 'Valued Investor',
+      userEmail: userEmail,
+      investment: investmentData,
+      dashboardUrl: options.dashboardUrl || process.env.DASHBOARD_URL || '#',
+      companyName: options.companyName || 'Investment Platform',
+      supportEmail: options.supportEmail || process.env.SUPPORT_EMAIL || process.env.EMAIL_USER
+    };
+
+    // Generate email HTML (using your EJS template or fallback)
+    const htmlContent = await generateEmailHTML('certificate_email', templateData);
+
+    const mailOptions = {
+      from: `"${templateData.companyName}" <${process.env.EMAIL_USER}>`,
+      to: userEmail,
+      subject: options.subject || 'Investment Activation Certificate',
+      html: htmlContent,
+      attachments: [
+        {
+          filename: 'Investment_Certificate.pdf',
+          path: certificatePath,
+          contentType: 'application/pdf'
+        }
+      ]
+    };
+
+    console.log('🔄 Sending certificate email...');
+    const result = await transporter.sendMail(mailOptions);
+    
+    console.log('✅ Certificate email sent successfully:', result.messageId);
+    return {
+      success: true,
+      messageId: result.messageId,
+      message: 'Certificate email sent successfully'
+    };
+
+  } catch (error) {
+    console.error('❌ Error sending certificate email:', error);
+    return {
+      success: false,
+      error: error.message,
+      message: 'Failed to send certificate email'
+    };
+  }
+};
+
+/**
+ * Send simple notification email
+ * @param {string} to - Recipient email
+ * @param {string} subject - Email subject
+ * @param {string} templateName - EJS template name
+ * @param {Object} templateData - Data for template
+ * @returns {Promise<Object>} - Email sending result
+ */
+const sendNotificationEmail = async (to, subject, templateName, templateData) => {
+  try {
+    const transporter = createTransporter();
+    const htmlContent = await generateEmailHTML(templateName, templateData);
+
+    const mailOptions = {
+      from: `"${templateData.companyName || 'Investment Platform'}" <${process.env.EMAIL_USER}>`,
+      to: to,
+      subject: subject,
+      html: htmlContent
+    };
+
+    const result = await transporter.sendMail(mailOptions);
+    
+    console.log('✅ Notification email sent:', result.messageId);
+    return {
+      success: true,
+      messageId: result.messageId
+    };
+
+  } catch (error) {
+    console.error('❌ Error sending notification email:', error);
+    return {
+      success: false,
+      error: error.message
+    };
+  }
+};
+
+/**
+ * Verify email configuration
+ * @returns {Promise<boolean>} - Configuration validity
+ */
+const verifyEmailConfig = async () => {
+  try {
+    const transporter = createTransporter();
+    await transporter.verify();
+    console.log('✅ Email configuration verified');
+    return true;
+  } catch (error) {
+    console.error('❌ Email configuration error:', error);
+    return false;
+  }
+};
+
+module.exports = {
+  sendOtpEmail,
+  sendSuccessEmail,
+  sendResendOTPEmail,
+  passwordResetEmail,
+  resetSuccessful,
+  sendCertificateEmail,
+  sendNotificationEmail,
+  generateEmailHTML,
+  verifyEmailConfig
+};
