@@ -27,7 +27,7 @@ router.post("/start", authMiddleware, investmentController.startInvestment);
 router.get("/", authMiddleware, authorizeAdmin, investmentController.getAllInvestments);
 
 // User - Get my investments
-router.get("/my", authMiddleware, investmentController.getUserInvestments);
+router.get("/:id", authMiddleware, investmentController.getUserInvestments);
 
 // Get single investment
 router.get("/:id", authMiddleware, investmentController.getSingleInvestment);

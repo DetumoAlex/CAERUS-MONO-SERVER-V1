@@ -163,14 +163,6 @@ const updateUserProfile = async (userId, updates) => {
   );
 };
 
-// Add a bank to user
-// const addBankToUser = async (userId, bankData) => {
-//   return await User.findByIdAndUpdate(
-//     userId,
-//     { $push: { banks: bankData } },
-//     { new: true }
-//   ).select("banks");
-// };
 
 const addBankToUser = async (userId, bank) => {
   const user = await User.findById(userId);
@@ -228,6 +220,39 @@ const setNotificationPreference = async (userId, preference) => {
   ).select("notificationPreference");
 };
 
+const verifyUserToken = async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ status: 401, message: "No token, authorization denied." });
+    }
+
+    const token = authHeader.split(" ")[1];
+
+    // Call Auth Service to validate the token
+    const response = await axios.post(
+      `${process.env.AUTH_SERVICE_URL}/verify-token`,
+      {},
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+
+    // Attach user payload to request
+    req.user = response.data.user;
+    req.userToken = token;
+
+    next();
+  } catch (err) {
+    console.error("User token validation failed:", err.message);
+
+    if (err.response && err.response.status) {
+      return res.status(err.response.status).json(err.response.data);
+    }
+
+    return res.status(401).json({ status: 401, message: "Unauthorized access." });
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
@@ -241,4 +266,5 @@ module.exports = {
   updatePassword,
   deleteUserAccount,
   setNotificationPreference,
+  verifyUserToken,
 };

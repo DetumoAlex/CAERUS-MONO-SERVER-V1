@@ -17,6 +17,8 @@ const cors = require('cors');
 const authRoutes = require('./routes/auth.routes');
 const propertyRoutes = require('./routes/property.routes');
 const investmentRoutes = require('./routes/investment.routes');
+const transactionRoutes = require('./routes/transaction.routes');
+const webhookRoutes = require('./routes/webhook.routes');
 
 // Initialize Express app
 const app = express();
@@ -42,6 +44,9 @@ app.use(express.json());
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/properties', propertyRoutes);
 app.use('/api/v1/investments', investmentRoutes);
+app.use('/api/v1/transactions', transactionRoutes);
+app.use('/api/v1/webhook', webhookRoutes);
+
 
 // Health check
 app.get('/auth-health', (req, res) => {

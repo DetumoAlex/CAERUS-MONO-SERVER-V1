@@ -56,6 +56,8 @@ Start user registration — validates input, generates OTP, sends email.
 
 ---
 
+---
+
 ### POST `/verify-otp`
 
 **Summary:**  
@@ -87,6 +89,8 @@ Validates OTP code for signup or forgot-password verification.
 - **409**: OTP already used
 - **429**: Too many incorrect attempts. OTP locked
 - **401**: Incorrect OTP
+
+---
 
 ---
 
@@ -410,6 +414,144 @@ All endpoints require **admin privileges**.
     }]
 }
 ```
+
+# Caerus Investment Service API
+
+This service provides endpoints for managing user investments in properties.
+
+## Authentication
+
+All endpoints require authentication via a valid token.
+
+## Endpoints
+
+| Method | Endpoint                              | Description                       |
+| ------ | ------------------------------------- | --------------------------------- |
+| POST   | `/api/v1/investments`                 | Create a new investment           |
+| GET    | `/api/v1/investments`                 | Get all investments               |
+| GET    | `/api/v1/investments/:id`             | Get investment by ID              |
+| POST   | `/api/v1/investments/:id/withdraw`    | Withdraw from an investment       |
+| POST   | `/api/v1/investments/:id/rollover`    | Rollover a completed investment   |
+| POST   | `/api/v1/investments/:id/vest`        | Mark investment as vested         |
+| POST   | `/api/v1/investments/:id/certificate` | Regenerate investment certificate |
+
+## Request Examples
+
+### Create Investment
+
+````http
+POST /api/v1/investments
+Content-Type: application/json
+```json
+{
+  "investmentPropertyId": "property_id_here",
+  "category": "real-estate",
+  "unitsBought": 10,
+  "pricePerUnit": 50000,
+  "withdrawalBank": {
+    "bankName": "Access Bank",
+    "accountNumber": "0123456789"
+  }
+}
+```
+
+
+
+**Response**
+
+```json
+{
+  "message": "Investment created successfully",
+  "investment": {
+    "_id": "INVESTMENT_ID",
+    "user": "USER_ID",
+    "property": "property123",
+    "amount": 10000,
+    "duration": 12,
+    "status": "active",
+    "createdAt": "2025-08-01T12:00:00.000Z"
+  }
+}
+````
+
+### Withdraw Investment
+
+```http
+POST /api/v1/investments/{id}/withdraw
+Content-Type: application/json
+
+{
+  "amount": 10000
+}
+```
+
+``
+**Response**
+
+```json
+{
+  "message": "Investment withdrawn successfully",
+  "investment": {
+    "_id": "{id}",
+    "status": "withdrawn",
+    "withdrawalDate": "2025-08-01T12:05:00.000Z"
+  }
+}
+```
+
+``
+
+### Rollover Investment
+
+```http
+POST /api/v1/investments/{id}/rollover
+Content-Type: application/json
+
+{
+  "duration": 12
+}
+```
+
+``
+**Response**
+
+```json
+{
+  "message": "Investment rolled over successfully",
+  "investment": {
+    "_id": "{id}",
+    "status": "active",
+    "isRolledOver": true,
+    "startDate": "2025-08-01T12:10:00.000Z",
+    "maturityDate": "2026-08-01T12:10:00.000Z"
+  }
+}
+```
+
+### Get Investment By ID
+
+```http
+GET /api/v1/investments/{id}
+```
+
+``
+**Response**
+
+```json
+{
+  "investment": {
+    "_id": "{id}",
+    "user": "USER_ID",
+    "property": "property123",
+    "amount": 10000,
+    "duration": 12,
+    "status": "active",
+    "createdAt": "2025-08-01T12:00:00.000Z"
+  }
+}
+```
+
+## ``
 
 ## 🛠️ Tech Stack
 

@@ -3,19 +3,9 @@ const { getPropertyById } = require("../services/property.service");
 const { createInvestmentCertificate, cleanupTempFile} = require("../utils/certificateGenerator")
 const {sendCertificateEmail} = require("../utils/email.helper");
 const axios = require("axios");
-const jwt = require("jsonwebtoken");
 
 require("dotenv").config();
-function generateServiceToken() {
-  return jwt.sign(
-    { service: "transaction-service" },
-    process.env.SERVICE_SECRET,
-    { expiresIn: "5m" }
-  );
-}
 
-const token = generateServiceToken();
-console.log("Service Token:", token);
 
 exports.startInvestment = async (req, res) => {
   try {
@@ -250,32 +240,6 @@ exports.paymentStatusUpdate = async (req, res) => {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
 };
-
-// Admin activates investment manually
-// exports.activateInvestment = async (req, res) => {
-//   try {
-//     const { investmentId } = req.params;
-
-//     const investment = await Investment.findById(investmentId);
-//     if (!investment) {
-//       return res.status(404).json({ message: "Investment not found" });
-//     }
-
-//     if (investment.status === "active") {
-//       return res.status(200).json({ message: "Investment already active" });
-//     }
-
-//     investment.status = "active";
-//     investment.activatedAt = new Date();
-//     await investment.save();
-
-//     console.log(`✅ Investment ${investmentId} activated by admin`);
-//     res.json({ message: "Investment activated", investment });
-//   } catch (err) {
-//     console.error("Error activating investment:", err.message);
-//     res.status(500).json({ message: "Server error" });
-//   }
-// };
 
 /**
  * Activate investment and send certificate

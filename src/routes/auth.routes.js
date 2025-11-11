@@ -130,7 +130,7 @@ router.put("/profile", validate(updateProfileSchema), updateProfile);
 router.post("/bank", validate(addBankSchema), addBank);
 
 // GET user's bank accounts
-router.get("/banks", getBanks);
+router.get("/user-banks", getBanks);
 
 // REMOVE a bank account
 router.delete("/bank/:bankId", removeBank);

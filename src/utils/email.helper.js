@@ -263,6 +263,134 @@ const verifyEmailConfig = async () => {
   }
 };
 
+/**
+ * Send investment payment confirmation email
+ * @param {Object} user - user details { email, firstName, lastName }
+ * @param {Object} investment - investment details
+ */
+const sendPaymentConfirmation = async (user, investment) => {
+  try {
+    console.log("📧 Email helper received:", { 
+      user: { 
+        email: user?.email, 
+        firstName: user?.firstName, 
+        lastName: user?.lastName 
+      },
+      investment: investment 
+    });
+
+    // Validate required parameters
+    if (!user || !user.email) {
+      throw new Error("User email is required");
+    }
+
+    if (!investment) {
+      throw new Error("Investment data is required");
+    }
+
+    // Set defaults for missing data
+    const emailUser = {
+      email: user.email,
+      firstName: user.firstName || "Valued Investor",
+      lastName: user.lastName || "",
+    };
+
+    const emailInvestment = {
+      investmentPropertyId: investment.investmentPropertyId || "Investment Property",
+      amountInvested: investment.amountInvested || 0,
+      category: investment.category || "N/A",
+      reference: investment.reference || "N/A",
+      transactionId: investment.transactionId || "N/A",
+      unitsBought: investment.unitsBought || 1,
+      paymentDate: investment.paymentDate || new Date(),
+    };
+
+    // 2️⃣ Load EJS template
+    const templatePath = path.join(
+      __dirname,
+      "../emails/payment-confirmation.ejs"
+    );
+
+    // Check if template file exists
+    if (!fs.existsSync(templatePath)) {
+      console.error("❌ Email template not found at:", templatePath);
+      throw new Error(`Email template not found: ${templatePath}`);
+    }
+
+    const template = fs.readFileSync(templatePath, "utf-8");
+
+    // 3️⃣ Render template with user + investment data
+    const html = ejs.render(template, {
+      userName: emailUser.firstName,
+      userEmail: emailUser.email,
+      user: emailUser,
+      investment: {
+        ...emailInvestment,
+        // Map the correct field names for your template
+        _id: emailInvestment.investmentPropertyId,
+        propertyName: emailInvestment.investmentPropertyId,
+        unitsBought: emailInvestment.unitsBought || 1, // Add units calculation
+        createdAt: new Date(), // Current date for payment confirmation
+      },
+      // Additional template variables for the Coerus template
+      properties: [
+        {
+          name: emailInvestment.investmentPropertyId,
+          units: emailInvestment.unitsBought || 1,
+          amount: emailInvestment.amountInvested
+        }
+      ],
+      dashboardUrl: process.env.DASHBOARD_URL || "https://app.coerus.com/dashboard"
+    });
+
+    // 4️⃣ Send email
+    const mailOptions = {
+      from: process.env.EMAIL_USER,
+      to: emailUser.email,
+      subject: "Investment Property Successfully Purchased - Congratulations! 🎉",
+      html,
+    };
+
+    console.log("📧 Sending email to:", emailUser.email);
+    const result = await transporter.sendMail(mailOptions);
+    console.log("✅ Email sent successfully:", result.messageId);
+    
+    return result;
+  } catch (err) {
+    console.error("❌ Email sending failed:", err.message);
+    console.error("❌ Email stack trace:", err.stack);
+    throw err;
+  }
+};
+
+/**
+ * Alternative function that accepts userId and fetches user data
+ * This is for your investment service if you prefer to pass userId
+ */
+const sendPaymentConfirmationByUserId = async (userId, investment) => {
+  try {
+    const axios = require("axios");
+    
+    // Fetch user from auth-service
+    const response = await axios.get(
+      `${process.env.AUTH_SERVICE_URL}/users/${userId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.SERVICE_JWT}`,
+        },
+      }
+    );
+    
+    const user = response.data;
+    
+    // Use the main function
+    return await exports.sendPaymentConfirmation(user, investment);
+  } catch (err) {
+    console.error("❌ Failed to fetch user and send email:", err.message);
+    throw err;
+  }
+};
+
 module.exports = {
   sendOtpEmail,
   sendSuccessEmail,
@@ -272,5 +400,7 @@ module.exports = {
   sendCertificateEmail,
   sendNotificationEmail,
   generateEmailHTML,
-  verifyEmailConfig
+  verifyEmailConfig,
+  sendPaymentConfirmation,
+  sendPaymentConfirmationByUserId
 };
