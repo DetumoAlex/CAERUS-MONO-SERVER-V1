@@ -46,6 +46,7 @@ app.use('/api/v1/properties', propertyRoutes);
 app.use('/api/v1/investments', investmentRoutes);
 app.use('/api/v1/transactions', transactionRoutes);
 app.use('/api/v1/webhook', webhookRoutes);
+app.use('/api/v1/blogs', require('./routes/blog.route'));
 
 
 // Health check

@@ -12,21 +12,6 @@ const validate  = require('../middlewares/validate');
 const { createPropertySchema, updatePropertySchema } = require('../validations/property.validation');
 const { authMiddleware, authorizeAdmin } = require('../middlewares/auth.middleware');
 
-// ✅ Test Route with JWT-based headers passed from API Gateway
-router.get("/test", (req, res) => {
-  const userId = req.headers["x-user-id"];
-  const userEmail = req.headers["x-user-email"];
-
-  if (!userId || !userEmail) {
-    return res.status(400).json({ message: "Missing user headers" });
-  }
-
-  res.status(200).json({
-    message: "Property service is working ✅",
-    userId,
-    userEmail,
-  });
-});
 
 router.get('/health', (req, res) => {
   res.status(200).json({
@@ -38,17 +23,6 @@ router.get('/health', (req, res) => {
 });
 router.get("/", getAllProperties);
 router.get("/:id", getPropertyById);
-
-
-// // All property routes are protected
-// router.use(authMiddleware);
-
-// // Create a new property
-// router.post('/create', authMiddleware, validate(createPropertySchema), createProperty);
-// // Update an existing property
-// router.put('/update/:id', authMiddleware, validate(updatePropertySchema), updateProperty);
-// // Delete a property
-// router.delete('/delete/:id', deleteProperty);
 
 // Admin Routes
 router.post("/", authMiddleware, authorizeAdmin, upload.array("images", 5), validate(createPropertySchema), createProperty);
