@@ -168,11 +168,11 @@ Please arrive 5 minutes early.
       `.trim(),
       start: {
         dateTime: eventStart.toISOString(),
-        timeZone: process.env.TIMEZONE || 'America/New_York'
+        timeZone: process.env.TIMEZONE || 'Africa/Lagos'
       },
       end: {
         dateTime: eventEnd.toISOString(),
-        timeZone: process.env.TIMEZONE || 'America/New_York'
+        timeZone: process.env.TIMEZONE || 'Africa/Lagos'
       },
     };
 
