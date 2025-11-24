@@ -1,4 +1,4 @@
-# 📘 Caerus Auth Service API Specification
+# 📘 Caerus Service API Specification
 
 ## Version
 
