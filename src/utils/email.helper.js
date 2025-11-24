@@ -391,6 +391,179 @@ const sendPaymentConfirmationByUserId = async (userId, investment) => {
   }
 };
 
+/**
+ * Notify Caerus team about new contact submission
+ */
+const notifyCaerus = async ({ name, email, phone, subject, message }) => {
+  try {
+    // const transporter = createTransporter();
+
+    const mailOptions = {
+      from: `"Cearus Contact Form" <${process.env.EMAIL_USER}>`,
+      to: process.env.ADMIN_EMAIL || 'admin@cearus.com',
+      subject: `New Contact Form Submission: ${subject}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #2c3e50;">New Contact Form Submission</h2>
+          
+          <div style="background-color: #f8f9fa; padding: 20px; border-radius: 5px; margin: 20px 0;">
+            <p><strong>Name:</strong> ${name}</p>
+            <p><strong>Email:</strong> <a href="mailto:${email}">${email}</a></p>
+            <p><strong>Phone:</strong> ${phone}</p>
+            <p><strong>Subject:</strong> ${subject}</p>
+          </div>
+          
+          <div style="background-color: #fff; padding: 20px; border-left: 4px solid #3498db;">
+            <h3 style="margin-top: 0;">Message:</h3>
+            <p style="line-height: 1.6;">${message}</p>
+          </div>
+          
+          <div style="margin-top: 30px; padding: 20px; background-color: #ecf0f1; border-radius: 5px;">
+            <p style="margin: 0; font-size: 14px; color: #7f8c8d;">
+              This message was sent via the Cearus contact form.
+              Please respond to the customer within 24 hours.
+            </p>
+          </div>
+        </div>
+      `,
+    };
+
+    await transporter.sendMail(mailOptions);
+    console.log(`✅ Admin notification sent for contact from: ${email}`);
+  } catch (error) {
+    console.error('❌ Error sending admin notification:', error);
+    throw error;
+  }
+};
+
+/**
+ * Send acknowledgment email to user
+ */
+const acknowledgeUser = async ({ name, email }) => {
+  try {
+    // const transporter = createTransporter();
+
+    const mailOptions = {
+      from: `"Cearus Real Estate" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: 'We received your message - Cearus Real Estate',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px; text-align: center;">
+            <h1 style="color: white; margin: 0;">Cearus Real Estate</h1>
+          </div>
+          
+          <div style="padding: 40px; background-color: #ffffff;">
+            <h2 style="color: #2c3e50;">Thank You for Contacting Us!</h2>
+            
+            <p>Hi ${name},</p>
+            
+            <p style="line-height: 1.6;">
+              Thank you for reaching out to Cearus Real Estate. We've received your message 
+              and one of our team members will get back to you shortly.
+            </p>
+            
+            <div style="background-color: #f8f9fa; padding: 20px; border-radius: 5px; margin: 20px 0;">
+              <p style="margin: 0; font-weight: bold; color: #3498db;">
+                ⏱️ Expected Response Time: Within 24 hours
+              </p>
+            </div>
+            
+            <p style="line-height: 1.6;">
+              In the meantime, feel free to explore our website to learn more about our properties 
+              and services.
+            </p>
+            
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="${process.env.WEBSITE_URL || 'https://cearus.com'}" 
+                 style="background-color: #3498db; color: white; padding: 12px 30px; 
+                        text-decoration: none; border-radius: 5px; display: inline-block;">
+                Visit Our Website
+              </a>
+            </div>
+            
+            <p style="color: #7f8c8d; font-size: 14px; margin-top: 30px;">
+              If you have any urgent inquiries, please call us at 
+              <strong>${process.env.CONTACT_PHONE || '+234-XXX-XXX-XXXX'}</strong>
+            </p>
+          </div>
+          
+          <div style="background-color: #2c3e50; color: white; padding: 20px; text-align: center;">
+            <p style="margin: 0; font-size: 14px;">
+              © ${new Date().getFullYear()} Cearus Real Estate. All rights reserved.
+            </p>
+          </div>
+        </div>
+      `,
+    };
+
+    await transporter.sendMail(mailOptions);
+    console.log(`✅ Acknowledgment email sent to: ${email}`);
+  } catch (error) {
+    console.error('❌ Error sending acknowledgment email:', error);
+    throw error;
+  }
+};
+
+/**
+ * Send reply email to contact submission
+ */
+const sendReplyEmail = async ({ name,email, replyMessage }) => {
+  try {
+    // const transporter = createTransporter();
+
+    const mailOptions = {
+      from: `"Cearus Real Estate" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: 'Response to Your Inquiry - Cearus Real Estate',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px; text-align: center;">
+            <h1 style="color: white; margin: 0;">Cearus Real Estate</h1>
+          </div>
+          
+          <div style="padding: 40px; background-color: #ffffff;">
+            <h2 style="color: #2c3e50;">Response to Your Inquiry</h2>
+            
+            <p>Hi ${name},</p>
+            
+            <p style="line-height: 1.6;">
+              Thank you for your patience. Here's our response to your inquiry:
+            </p>
+            
+            <div style="background-color: #f8f9fa; padding: 20px; border-left: 4px solid #3498db; margin: 20px 0;">
+              <p style="line-height: 1.8; white-space: pre-wrap;">${replyMessage}</p>
+            </div>
+            
+            <p style="line-height: 1.6;">
+              If you have any additional questions, please don't hesitate to reach out.
+            </p>
+            
+            <div style="background-color: #e8f4f8; padding: 15px; border-radius: 5px; margin: 20px 0;">
+              <p style="margin: 0; font-size: 14px;">
+                📞 <strong>Phone:</strong> ${process.env.CONTACT_PHONE || '+234-XXX-XXX-XXXX'}<br>
+                📧 <strong>Email:</strong> ${process.env.ADMIN_EMAIL || 'support@cearus.com'}
+              </p>
+            </div>
+          </div>
+          
+          <div style="background-color: #2c3e50; color: white; padding: 20px; text-align: center;">
+            <p style="margin: 0; font-size: 14px;">
+              © ${new Date().getFullYear()} Cearus Real Estate. All rights reserved.
+            </p>
+          </div>
+        </div>
+      `,
+    };
+
+    await transporter.sendMail(mailOptions);
+    console.log(`✅ Reply email sent to: ${email}`);
+  } catch (error) {
+    console.error('❌ Error sending reply email:', error);
+    throw error;
+  }
+};
+
 module.exports = {
   sendOtpEmail,
   sendSuccessEmail,
@@ -402,5 +575,8 @@ module.exports = {
   generateEmailHTML,
   verifyEmailConfig,
   sendPaymentConfirmation,
-  sendPaymentConfirmationByUserId
+  sendPaymentConfirmationByUserId,
+  notifyCaerus,
+  acknowledgeUser,
+  sendReplyEmail
 };

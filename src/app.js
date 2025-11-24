@@ -5,13 +5,9 @@ require('dotenv').config();
 const express = require('express')
 const helmet = require('helmet');
 const passport = require('./config/passport');
+const http = require('http');
+const { initSocket } = require('./utils/socket');
 const cors = require('cors');
-
-// Import custom middlewares
-// const logger = require('./middlewares/logger.middleware');
-// const errorHandler = require('./middlewares/error.middleware');
-// const notFound = require('./middlewares/notFound.middleware');
-// const limiter = require('./middlewares/rateLimiter.middleware');
 
 // Import your routes
 const authRoutes = require('./routes/auth.routes');
@@ -22,6 +18,11 @@ const webhookRoutes = require('./routes/webhook.routes');
 
 // Initialize Express app
 const app = express();
+const server = http.createServer(app);
+
+const io = initSocket(server);
+app.set('io', io);
+// Enable CORS
 
 app.use(cors({
   origin: process.env.CLIENT_ORIGIN || '*', // Allow any origin or your frontend URL
@@ -48,6 +49,8 @@ app.use('/api/v1/transactions', transactionRoutes);
 app.use('/api/v1/webhook', webhookRoutes);
 app.use('/api/v1/blogs', require('./routes/blog.route'));
 app.use('/api/v1/appointments', require('./routes/appointment.route'));
+app.use('/api/v1/contacts', require('./routes/contact.routes'));
+app.use('/api/v1/messages', require('./routes/message.routes'));
 
 
 // Health check
@@ -57,6 +60,24 @@ app.get('/auth-health', (req, res) => {
     message: '🔐 Auth-service is healthy and running smoothly!',
     uptime: `${process.uptime().toFixed(0)} seconds`,
     timestamp: new Date().toISOString(),
+  });
+});
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+  console.error('❌ Error:', err);
+  res.status(err.status || 500).json({
+    success: false,
+    message: err.message || 'Internal server error',
+    error: process.env.NODE_ENV === 'development' ? err.stack : undefined,
+  });
+});
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: 'Route not found',
   });
 });
 
