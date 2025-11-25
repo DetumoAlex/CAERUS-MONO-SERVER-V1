@@ -17,7 +17,7 @@ All endpoints require authentication using a valid Bearer token unless stated ot
 ## Base URL
 
 ```
-http://localhost:8001/api/v1/auth
+http://localhost:8001/api/v1/
 ```
 
 ## 📚 Endpoints
@@ -1096,7 +1096,7 @@ All endpoints follow a consistent error response format:
 **Create an appointment:**
 
 ```bash
-curl -X POST http://localhost:8000/api/appointments \
+curl -X POST http://localhost:8000/api/v1/appointments \
   -H "Content-Type: application/json" \
   -d '{
     "fullname": "Test User",
@@ -1111,7 +1111,7 @@ curl -X POST http://localhost:8000/api/appointments \
 **Check availability:**
 
 ```bash
-curl http://localhost:8000/api/appointments/date/2024-12-25/availability
+curl http://localhost:8000/api/v1/appointments/date/2024-12-25/availability
 ```
 
 ### Using Postman
@@ -1121,6 +1121,537 @@ curl http://localhost:8000/api/appointments/date/2024-12-25/availability
 3. For protected routes, add Authorization header:
    - Type: Bearer Token
    - Token: `<your-jwt-token>`
+
+---
+
+# Cearus Messaging Systems Documentation 📬💬
+
+Complete messaging infrastructure for the Cearus Real Estate platform, featuring both contact form submissions and real-time user-to-user chat.
+
+## 🎯 Overview
+
+The Cearus platform includes two distinct messaging systems:
+
+| System           | Purpose          | Users          | Technology           |
+| ---------------- | ---------------- | -------------- | -------------------- |
+| **Contact Form** | Public inquiries | Public → Admin | REST API + Email     |
+| **User Chat**    | Direct messaging | User ↔ User    | REST API + Socket.io |
+
+### Key Features
+
+**Contact System:**
+
+- ✉️ Public contact form submissions
+- 📧 Email notifications to admin
+- 🤖 Auto-acknowledgment emails to users
+- 📊 Admin dashboard for managing inquiries
+- 🏷️ Status tracking (pending, in progress, resolved)
+
+**Chat System:**
+
+- 💬 Real-time user-to-user messaging
+- 🔔 Instant delivery notifications
+- ✅ Read receipts
+- 👥 Conversation threads
+- 📱 Online/offline status
+- ⌨️ Typing indicators
+
+---
+
+---
+
+## System 1: Contact Form (Inquiries)
+
+### Purpose
+
+Allows public visitors to contact the Cearus team through a contact form. Admins receive email notifications and can manage inquiries through a dashboard.
+
+### Database Schema
+
+```javascript
+Contact {
+  firstName: String,      // Required, 2-50 chars
+  lastName: String,       // Required, 2-50 chars
+  email: String,          // Required, valid email
+  phone: String,          // Required, 7-20 chars
+  subject: String,        // Required, 3-200 chars
+  message: String,        // Required, 10-2000 chars
+  status: String,         // Enum: pending, in_progress, resolved
+  isRead: Boolean,        // Default: false
+  isResolved: Boolean,    // Default: false
+  adminNotes: String,     // Optional
+  replyMessage: String,   // Set when admin replies
+  repliedAt: Date,        // Timestamp of reply
+  repliedBy: ObjectId,    // Admin who replied
+  createdAt: Date,        // Auto-generated
+  updatedAt: Date         // Auto-generated
+}
+```
+
+### API Endpoints
+
+#### 📬 Submit Contact Form (PUBLIC)
+
+```http
+POST /api/v1/contacts
+```
+
+**Request Body:**
+
+```json
+{
+  "firstName": "John",
+  "lastName": "Doe",
+  "email": "john@example.com",
+  "phone": "+234-800-123-4567",
+  "subject": "Property Inquiry",
+  "message": "I'm interested in learning more about your 3-bedroom apartments in Lekki."
+}
+```
+
+**Success Response (201):**
+
+```json
+{
+  "success": true,
+  "message": "Your message has been received. We will get back to you soon!",
+  "data": {
+    "id": "507f1f77bcf86cd799439011",
+    "status": "pending"
+  }
+}
+```
+
+**What Happens:**
+
+1. Contact is saved to database
+2. Email sent to admin (`ADMIN_EMAIL`)
+3. Acknowledgment email sent to user
+4. Returns success response
+
+---
+
+#### 📋 Get All Contacts (ADMIN)
+
+```http
+GET /api/contacts?page=1&limit=20&status=pending&isRead=false
+```
+
+**Query Parameters:**
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `page` | Number | 1 | Page number |
+| `limit` | Number | 20 | Results per page |
+| `status` | String | - | Filter by status: `pending`, `in_progress`, `resolved` |
+| `isRead` | Boolean | - | Filter by read status |
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "_id": "507f1f77bcf86cd799439011",
+      "firstName": "John",
+      "lastName": "Doe",
+      "email": "john@example.com",
+      "phone": "+234-800-123-4567",
+      "subject": "Property Inquiry",
+      "message": "I'm interested in...",
+      "status": "pending",
+      "isRead": false,
+      "isResolved": false,
+      "createdAt": "2024-11-19T10:00:00.000Z",
+      "updatedAt": "2024-11-19T10:00:00.000Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 45,
+    "pages": 3
+  }
+}
+```
+
+---
+
+#### 🔍 Get Contact by ID (ADMIN)
+
+```http
+GET /api/contacts/:id
+```
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "_id": "507f1f77bcf86cd799439011",
+    "firstName": "John",
+    "lastName": "Doe",
+    "email": "john@example.com",
+    "phone": "+234-800-123-4567",
+    "subject": "Property Inquiry",
+    "message": "I'm interested in...",
+    "status": "pending",
+    "isRead": true,
+    "createdAt": "2024-11-19T10:00:00.000Z"
+  }
+}
+```
+
+**Note:** Automatically marks contact as `isRead: true` when admin views it.
+
+---
+
+#### 🔄 Update Contact Status (ADMIN)
+
+```http
+PATCH /api/contacts/:id/status
+```
+
+**Request Body:**
+
+```json
+{
+  "status": "in_progress",
+  "isResolved": false,
+  "adminNotes": "Scheduled callback for tomorrow at 2 PM"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "message": "Contact updated successfully",
+  "data": {
+    "_id": "507f1f77bcf86cd799439011",
+    "status": "in_progress",
+    "isResolved": false,
+    "adminNotes": "Scheduled callback for tomorrow at 2 PM"
+  }
+}
+```
+
+---
+
+#### 💬 Reply to Contact (ADMIN)
+
+```http
+POST /api/contacts/:id/reply
+```
+
+**Request Body:**
+
+```json
+{
+  "replyMessage": "Thank you for your inquiry. Our agent will contact you within 24 hours to discuss available properties in Lekki."
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "message": "Reply sent successfully",
+  "data": {
+    "_id": "507f1f77bcf86cd799439011",
+    "replyMessage": "Thank you for your inquiry...",
+    "repliedAt": "2024-11-19T14:30:00.000Z",
+    "repliedBy": "admin_user_id",
+    "status": "in_progress"
+  }
+}
+```
+
+**Note:** Reply is also sent via email to the user.
+
+---
+
+#### 🗑️ Delete Contact (ADMIN)
+
+```http
+DELETE /api/contacts/:id
+```
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "message": "Contact deleted successfully"
+}
+```
+
+---
+
+#### 📊 Get Contact Statistics (ADMIN)
+
+```http
+GET /api/contacts/stats
+```
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "total": 150,
+    "unread": 12,
+    "resolved": 120,
+    "byStatus": {
+      "pending": 18,
+      "in_progress": 12,
+      "resolved": 120
+    }
+  }
+}
+```
+
+---
+
+## System 2: User Chat (Real-Time Messaging)
+
+### Purpose
+
+Enables authenticated users (buyers, agents, property owners) to send real-time messages to each other. Uses Socket.io for instant delivery, read receipts, and online status.
+
+### Database Schema
+
+```javascript
+Message {
+  senderId: ObjectId,        // Required, ref: User
+  receiverId: ObjectId,      // Required, ref: User
+  conversationId: String,    // Generated: "userId1_userId2"
+  content: String,           // Required, max 2000 chars
+  messageType: String,       // Enum: text, image, file, system
+  isRead: Boolean,           // Default: false
+  isDelivered: Boolean,      // Default: false
+  metadata: Object,          // Additional data (URLs, etc.)
+  editedAt: Date,            // Timestamp if edited
+  deletedAt: Date,           // Soft delete timestamp
+  createdAt: Date,           // Auto-generated
+  updatedAt: Date            // Auto-generated
+}
+```
+
+### Conversation ID Format
+
+```
+conversationId = sorted([userId1, userId2]).join('_')
+Example: "507f191e810c19729de860ea_507f1f77bcf86cd799439011"
+```
+
+This ensures the same conversation ID regardless of who initiates the chat.
+
+### API Endpoints
+
+#### 📤 Send Message
+
+```http
+POST /api/v1/messages
+```
+
+**Headers:**
+
+```
+Authorization: Bearer <jwt-token>
+```
+
+**Request Body:**
+
+```json
+{
+  "receiverId": "507f1f77bcf86cd799439011",
+  "content": "Hi, I'm interested in the property you listed",
+  "messageType": "text",
+  "metadata": {}
+}
+```
+
+**Success Response (201):**
+
+```json
+{
+  "success": true,
+  "message": "Message sent successfully",
+  "data": {
+    "messageId": "507f191e810c19729de860ea",
+    "conversationId": "507f191e810c19729de860ea_507f1f77bcf86cd799439011",
+    "isDelivered": true
+  }
+}
+```
+
+**Real-Time Behavior:**
+
+- If receiver is **online**: Message delivered instantly via Socket.io, `isDelivered: true`
+- If receiver is **offline**: Message stored in DB, `isDelivered: false`, delivered when they come online
+
+---
+
+#### 💬 Get Conversation with User
+
+```http
+GET /api/messages/conversation/:otherUserId?page=1&limit=50
+```
+
+**Headers:**
+
+```
+Authorization: Bearer <jwt-token>
+```
+
+**Query Parameters:**
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `page` | Number | 1 | Page number |
+| `limit` | Number | 50 | Messages per page |
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "_id": "507f191e810c19729de860ea",
+      "senderId": {
+        "_id": "current_user_id",
+        "firstName": "John",
+        "lastName": "Doe",
+        "email": "john@example.com"
+      },
+      "receiverId": {
+        "_id": "other_user_id",
+        "firstName": "Jane",
+        "lastName": "Smith",
+        "email": "jane@example.com"
+      },
+      "conversationId": "current_user_id_other_user_id",
+      "content": "Hi, I'm interested in the property",
+      "messageType": "text",
+      "isRead": true,
+      "isDelivered": true,
+      "createdAt": "2024-11-19T10:00:00.000Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 50,
+    "hasMore": false
+  }
+}
+```
+
+**Note:** Automatically marks unread messages as read when conversation is fetched.
+
+---
+
+#### 📋 Get All Conversations
+
+```http
+GET /api/messages/conversations
+```
+
+**Headers:**
+
+```
+Authorization: Bearer <jwt-token>
+```
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "_id": "user1_user2",
+      "lastMessage": {
+        "_id": "507f191e810c19729de860ea",
+        "content": "Thanks for the info!",
+        "createdAt": "2024-11-19T14:30:00.000Z",
+        "messageType": "text"
+      },
+      "unreadCount": 3,
+      "sender": [
+        {
+          "_id": "user1_id",
+          "firstName": "John",
+          "lastName": "Doe"
+        }
+      ],
+      "receiver": [
+        {
+          "_id": "user2_id",
+          "firstName": "Jane",
+          "lastName": "Smith"
+        }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+#### ✅ Mark Message as Read
+
+```http
+PATCH /api/messages/:messageId/read
+```
+
+**Headers:**
+
+```
+Authorization: Bearer <jwt-token>
+```
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "message": "Message marked as read"
+}
+```
+
+**Real-Time Behavior:**
+
+- Sender receives `messageRead` event via Socket.io
+
+---
+
+#### 🗑️ Delete Message
+
+```http
+DELETE /api/messages/:messageId
+```
+
+**Headers:**
+
+```
+Authorization: Bearer <jwt-token>
+```
+
+**Success Response (200):**
+
+```json
+{
+  "success": true,
+  "message": "Message deleted successfully"
+}
+```
+
+**Note:** Soft delete - message is hidden from sender but remains in DB.
 
 ---
 

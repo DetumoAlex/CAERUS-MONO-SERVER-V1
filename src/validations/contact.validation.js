@@ -34,6 +34,7 @@ const contactSubmissionSchema = Joi.object({
 const contactUpdateSchema = Joi.object({
   status: Joi.string().valid("pending", "in_progress", "resolved").optional(),
   isResolved: Joi.boolean().optional(),
+  isRead: Joi.boolean().optional(),
   adminNotes: Joi.string().max(1000).optional(),
 }).min(1);
 

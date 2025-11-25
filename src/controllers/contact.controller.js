@@ -134,12 +134,13 @@ const getContactById = async (req, res) => {
 const updateContactStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status, isResolved, adminNotes } = req.body;
+    const { status, isResolved, isRead, adminNotes } = req.body;
 
     const updates = {};
     if (status) updates.status = status;
     if (isResolved !== undefined) updates.isResolved = isResolved;
     if (adminNotes !== undefined) updates.adminNotes = adminNotes;
+    if (isRead !== undefined) updates.isRead = true; // Mark as read when updated
 
     const contact = await Contact.findByIdAndUpdate(id, updates, { new: true });
 
