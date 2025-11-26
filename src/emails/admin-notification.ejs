@@ -1,125 +1,203 @@
 <!DOCTYPE html>
 <html>
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>New Contact Form Submission</title>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>New Contact Form Submission</title>
 
-  <style>
-    body {
-      font-family: 'Poppins', sans-serif;
-      background-color: #f4f6f8;
-      padding: 0;
-      margin: 0;
-    }
+    <style>
+      body {
+        font-family: "Poppins", sans-serif;
+        background-color: #f4f6f8;
+        padding: 0;
+        margin: 0;
+      }
 
-    .container {
-      max-width: 600px;
-      margin: 0 auto;
-      background-color: #ffffff;
-      border-radius: 8px;
-      overflow: hidden;
-    }
+      .container {
+        max-width: 600px;
+        margin: 0 auto;
+        background-color: #ffffff;
+        border-radius: 8px;
+        overflow: hidden;
+      }
 
-    .header {
-      text-align: center;
-      padding: 25px 0 10px;
-    }
+      .header {
+        text-align: center;
+        padding: 25px 0 10px;
+      }
 
-    .header img {
-      width: 120px;
-    }
+      .header img {
+        width: 120px;
+      }
 
-    .content {
-      padding: 20px 30px;
-      color: #2e2e2e;
-    }
+      .hero {
+        width: 100%;
+      }
 
-    .content h2 {
-      margin-bottom: 10px;
-      font-size: 20px;
-      font-weight: 600;
-      color: #1a1a1a;
-    }
+      .content {
+        padding: 20px 30px;
+        color: #2e2e2e;
+      }
 
-    .info-box {
-      background-color: #f8f9fa;
-      padding: 20px;
-      border-radius: 6px;
-      margin: 15px 0;
-    }
+      .content h2 {
+        margin-bottom: 10px;
+        font-size: 20px;
+        font-weight: 600;
+        color: #1a1a1a;
+      }
 
-    .info-box p {
-      font-size: 14px;
-      margin: 8px 0;
-      color: #1a1a1a;
-    }
+      .info-box {
+        background-color: #f8f9fa;
+        padding: 20px;
+        border-radius: 6px;
+        margin: 15px 0;
+      }
 
-    .message-box {
-      background-color: #ffffff;
-      padding: 20px;
-      border-left: 4px solid #105241;
-      margin-top: 15px;
-    }
+      .info-box p {
+        font-size: 14px;
+        margin: 8px 0;
+        color: #1a1a1a;
+      }
 
-    .message-box p {
-      font-size: 14px;
-      line-height: 1.6;
-      color: #333333;
-    }
+      .message-box {
+        background-color: #ffffff;
+        padding: 20px;
+        border-left: 4px solid #105241;
+        margin-top: 15px;
+      }
 
-    .footer {
-      text-align: center;
-      padding: 20px;
-      font-size: 12px;
-      color: #5c6370;
-      background-color: #ffffff;
-    }
+      .message-box p {
+        font-size: 14px;
+        line-height: 1.6;
+        color: #333333;
+      }
 
-    a {
-      color: #105241;
-      text-decoration: none;
-    }
+      .footer {
+        background-color: #ffffff;
+        text-align: center;
+        padding: 30px 20px;
+        font-size: 12px;
+        color: #5c6370;
+      }
 
-  </style>
-</head>
+      .footer .social-icons img {
+        width: 24px;
+        margin: 0 6px;
+      }
 
-<body>
-  <div class="container">
+      .footer .app-badges img {
+        width: 120px;
+        margin: 8px 6px;
+      }
 
-    <!-- Header -->
-    <div class="header">
-      <img src="https://res.cloudinary.com/dp7yrsbnf/image/upload/v1753321850/Group_zxuhq9.png" alt="Caerus Logo" />
-    </div>
+      a {
+        color: #007f5f;
+        text-decoration: none;
+      }
 
-    <!-- Content -->
-    <div class="content">
-      <h2>New Contact Form Submission</h2>
+      .footer p {
+        margin: 8px 0;
+      }
+    </style>
+  </head>
 
-      <div class="info-box">
-        <p><strong>Name:</strong> <%= name %></p>
-        <p><strong>Email:</strong> <a href="mailto:<%= email %>"><%= email %></a></p>
-        <p><strong>Phone:</strong> <%= phone %></p>
-        <p><strong>Subject:</strong> <%= subject %></p>
+  <body>
+    <div class="container">
+      <!-- Header -->
+      <div class="header">
+        <img
+          src="https://res.cloudinary.com/dp7yrsbnf/image/upload/v1753321850/Group_zxuhq9.png"
+          alt="Caerus Logo"
+        />
       </div>
 
-      <div class="message-box">
-        <h3 style="margin-top: 0; font-size: 16px;">Message:</h3>
-        <p><%= message %></p>
+      <img
+        class="hero"
+        src="https://res.cloudinary.com/dp7yrsbnf/image/upload/v1764185524/Frame_1000003652_1_vq9ri8.png"
+        alt="Welcome Image"
+      />
+
+      <!-- Content -->
+      <div class="content">
+        <h2>New Contact Form Submission</h2>
+
+        <div class="info-box">
+          <p><strong>Name:</strong> <%= name %></p>
+          <p>
+            <strong>Email:</strong>
+            <a href="mailto:<%= email %>"><%= email %></a>
+          </p>
+          <p><strong>Phone:</strong> <%= phone %></p>
+          <p><strong>Subject:</strong> <%= subject %></p>
+        </div>
+
+        <div class="message-box">
+          <h3 style="margin-top: 0; font-size: 16px">Message:</h3>
+          <p><%= message %></p>
+        </div>
+
+        <p style="font-size: 13px; margin-top: 25px; color: #555">
+          This message was sent via the Caerus website contact form.<br />
+          Please respond to the customer within 24 hours.
+        </p>
       </div>
 
-      <p style="font-size: 13px; margin-top: 25px; color: #555;">
-        This message was sent via the Caerus website contact form.<br />
-        Please respond to the customer within 24 hours.
-      </p>
-    </div>
+      <!-- Footer -->
+      <div class="footer">
+        <p>Caerus Real Estate • Admin Notification</p>
+        <p>
+          If you have issues receiving emails, contact:
+          <a href="mailto:info@caerus.com">info@caerus.com</a>
+        </p>
 
-    <!-- Footer -->
-    <div class="footer">
-      <p>Caerus Real Estate • Admin Notification</p>
-      <p>If you have issues receiving emails, contact: <a href="mailto:info@caerus.com">info@caerus.com</a></p>
-    </div>
+        <div class="social-icons">
+          <a href="#"
+            ><img
+              src="https://img.icons8.com/ios-filled/50/000000/facebook-new.png"
+              alt="Facebook"
+          /></a>
+          <a href="#"
+            ><img
+              src="https://img.icons8.com/ios-filled/50/000000/twitter.png"
+              alt="Twitter"
+          /></a>
+          <a href="#"
+            ><img
+              src="https://img.icons8.com/ios-filled/50/000000/instagram-new.png"
+              alt="Instagram"
+          /></a>
+          <a href="#"
+            ><img
+              src="https://img.icons8.com/ios-filled/50/000000/tiktok.png"
+              alt="TikTok"
+          /></a>
+          <a href="#"
+            ><img
+              src="https://img.icons8.com/ios-filled/50/000000/youtube-play.png"
+              alt="YouTube"
+          /></a>
+        </div>
 
-  </div>
-</body>
+        <p>
+          If you have any questions, send us an email at
+          <a href="mailto:info@caerus.com">info@caerus.com</a>
+        </p>
+
+        <p><a href="#">Terms of Use</a> | <a href="#">Privacy Policy</a></p>
+
+        <div class="app-badges">
+          <a href="#"
+            ><img
+              src="https://upload.wikimedia.org/wikipedia/commons/5/5f/Available_on_the_App_Store_(black)_SVG.svg"
+              alt="App Store"
+          /></a>
+          <a href="#"
+            ><img
+              src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg"
+              alt="Play Store"
+          /></a>
+        </div>
+      </div>
+    </div>
+  </body>
 </html>
