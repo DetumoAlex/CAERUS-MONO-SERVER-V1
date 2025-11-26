@@ -21,6 +21,7 @@ const app = express();
 const server = http.createServer(app);
 
 const io = initSocket(server);
+global.io = io;
 app.set('io', io);
 // Enable CORS
 

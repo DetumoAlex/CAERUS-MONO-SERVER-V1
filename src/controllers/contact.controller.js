@@ -1,5 +1,10 @@
 const Contact = require("../models/contact.model");
-const { notifyCaerus, acknowledgeUser, sendReplyEmail } = require("../utils/email.helper");
+const {
+  notifyCaerus,
+  acknowledgeUser,
+  sendReplyEmail,
+} = require("../utils/email.helper");
+const { sendContactNotification } = require("./notification.controller");
 
 /**
  * Submit contact form (PUBLIC)
@@ -37,6 +42,54 @@ const submitContactForm = async (req, res) => {
       // Don't fail the request if email fails
     }
 
+    // ========================================
+    // 🔔 NOTIFICATION: Notify admin(s)
+    // ========================================
+    try {
+      const adminId = process.env.ADMIN_USER_ID; // Set this in your .env
+
+      if (adminId) {
+        await sendContactNotification({
+          contactId: contact._id,
+          adminId: adminId,
+          metadata: {
+            name: `${firstName} ${lastName}`,
+            subject: subject,
+            email: email,
+            phone: phone,
+            messagePreview:
+              message.substring(0, 100) + (message.length > 100 ? "..." : ""),
+          },
+        });
+        console.log("✅ Admin notification sent for new contact inquiry");
+      } else {
+        console.warn("⚠️ ADMIN_USER_ID not set in environment variables");
+      }
+
+      // Optional: Notify multiple admins
+      const adminIds = process.env.ADMIN_USER_IDS?.split(",") || [];
+      if (adminIds.length > 0) {
+        for (const id of adminIds) {
+          await sendContactNotification({
+            contactId: contact._id,
+            adminId: id.trim(),
+            metadata: {
+              name: `${firstName} ${lastName}`,
+              subject: subject,
+              email: email,
+              phone: phone,
+              messagePreview:
+                message.substring(0, 100) + (message.length > 100 ? "..." : ""),
+            },
+          });
+        }
+        console.log(`✅ Notifications sent to ${adminIds.length} admins`);
+      }
+    } catch (notificationError) {
+      console.error("⚠️ Failed to send admin notification:", notificationError);
+      // Don't fail the request if notification fails
+    }
+
     res.status(201).json({
       success: true,
       message: "Your message has been received. We will get back to you soon!",
@@ -50,6 +103,75 @@ const submitContactForm = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to submit contact form",
+    });
+  }
+};
+
+/**
+ * Reply to contact (ADMIN)
+ */
+const replyToContact = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { replyMessage } = req.body;
+    const adminId = req.user.id;
+
+    const contact = await Contact.findById(id);
+
+    if (!contact) {
+      return res.status(404).json({
+        success: false,
+        message: "Contact not found",
+      });
+    }
+
+    contact.replyMessage = replyMessage;
+    contact.repliedAt = new Date();
+    contact.repliedBy = adminId;
+    contact.status = "in_progress";
+    await contact.save();
+
+    // Send reply email to user
+    await sendReplyEmail({
+      name: `${contact.firstName} ${contact.lastName}`,
+      email: contact.email,
+      replyMessage,
+    });
+
+    // ========================================
+    // 🔔 NOTIFICATION: Notify user about reply (optional)
+    // ========================================
+    try {
+      if (contact.userId) {
+        const { createNotification } = require("./notification.controller");
+        await createNotification({
+          userId: contact.userId,
+          type: "contact_replied",
+          title: "💬 Response to Your Inquiry",
+          message: `We've replied to your inquiry about "${contact.subject}"`,
+          priority: "high",
+          channels: ["in_app", "email"],
+          metadata: {
+            contactId: contact._id,
+            subject: contact.subject,
+          },
+          actionUrl: `/contact/replies/${contact._id}`,
+        });
+      }
+    } catch (notificationError) {
+      console.error("⚠️ Failed to send reply notification:", notificationError);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Reply sent successfully",
+      data: contact,
+    });
+  } catch (error) {
+    console.error("❌ Error replying to contact:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to send reply",
     });
   }
 };
@@ -161,53 +283,6 @@ const updateContactStatus = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to update contact",
-    });
-  }
-};
-
-/**
- * Reply to contact (ADMIN)
- */
-const replyToContact = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { replyMessage } = req.body;
-    const adminId = req.user.id;
-
-    const contact = await Contact.findById(id);
-
-    if (!contact) {
-      return res.status(404).json({
-        success: false,
-        message: "Contact not found",
-      });
-    }
-
-    contact.replyMessage = replyMessage;
-    contact.repliedAt = new Date();
-    contact.repliedBy = adminId;
-    contact.status = "in_progress";
-    await contact.save();
-
-    // TODO: Send reply email to user
-    // await sendReplyEmail(contact.email, replyMessage);
-    await sendReplyEmail({
-  name: `${contact.firstName} ${contact.lastName}`,
-  email: contact.email,
-  replyMessage
-});
-
-
-    res.status(200).json({
-      success: true,
-      message: "Reply sent successfully",
-      data: contact,
-    });
-  } catch (error) {
-    console.error("❌ Error replying to contact:", error);
-    res.status(500).json({
-      success: false,
-      message: "Failed to send reply",
     });
   }
 };

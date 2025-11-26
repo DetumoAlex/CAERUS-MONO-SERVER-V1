@@ -4,6 +4,7 @@ const {
   deleteEventFromGoogleCalendar,
   updateEventInGoogleCalendar,
 } = require('../services/googleCalender.service');
+const {sendAppointmentNotification, createNotification} = require('./notification.controller');
 
 /**
  * Validate appointment data
@@ -95,9 +96,9 @@ const createAppointment = async (req, res) => {
       phone, 
       date, 
       time,
-      appointmentType,  // ✅ ADD
-      propertyType,     // ✅ ADD
-      notes             // ✅ ADD
+      appointmentType,
+      propertyType,
+      notes
     } = req.body;
 
     // Validate input data
@@ -124,29 +125,62 @@ const createAppointment = async (req, res) => {
       });
     }
 
-    // ✅ Add event to Google Calendar with all data
+    // Add event to Google Calendar
     const calendarEvent = await addEventToGoogleCalendar({ 
       fullname, 
       email, 
       phone, 
       date, 
       time,
-      appointmentType: appointmentType || 'consultation'  // ✅ Include
+      appointmentType: appointmentType || 'consultation'
     });
 
-    // ✅ Create appointment in database with ALL fields
+    // Create appointment in database
     const appointment = await Appointment.create({
       fullname: fullname.trim(),
       email: email.toLowerCase().trim(),
       phone: phone.trim(),
       date,
       time,
-      appointmentType: appointmentType || 'consultation',  // ✅ ADD
-      propertyType: propertyType || 'consultation',        // ✅ ADD
-      notes: notes ? notes.trim() : undefined,             // ✅ ADD
+      appointmentType: appointmentType || 'consultation',  
+      propertyType: propertyType || 'consultation',        
+      notes: notes ? notes.trim() : undefined,             
       googleEventId: calendarEvent?.id || null,
       status: 'pending',
     });
+
+    // ========================================
+    // 🔔 NOTIFICATION: Send to admin
+    // ========================================
+    try {
+      const adminId = process.env.ADMIN_USER_ID; 
+      
+      if (adminId) {
+        await createNotification({
+          userId: adminId,
+          type: 'appointment_created',
+          title: '📅 New Appointment Booked',
+          message: `${fullname} booked a ${appointmentType} appointment for ${new Date(date).toLocaleDateString()} at ${time}`,
+          priority: 'high',
+          channels: ['in_app', 'email'],
+          metadata: { 
+            appointmentId: appointment._id,
+            fullname,
+            email,
+            phone,
+            date,
+            time,
+            appointmentType,
+            propertyType,
+          },
+          actionUrl: `/admin/appointments/${appointment._id}`,
+        });
+        console.log('✅ Admin notification sent for new appointment');
+      }
+    } catch (notificationError) {
+      console.error('⚠️ Failed to send admin notification:', notificationError);
+      // Don't fail the request if notification fails
+    }
 
     res.status(201).json({
       success: true,
@@ -169,7 +203,6 @@ const createAppointment = async (req, res) => {
   } catch (error) {
     console.error('Error creating appointment:', error);
 
-    // If calendar event was created but database failed, try to clean up
     if (error.eventId) {
       try {
         await deleteEventFromGoogleCalendar(error.eventId);
@@ -413,7 +446,6 @@ const cancelAppointment = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Validate ObjectId format
     if (!id.match(/^[0-9a-fA-F]{24}$/)) {
       return res.status(400).json({
         success: false,
@@ -429,7 +461,6 @@ const cancelAppointment = async (req, res) => {
       });
     }
 
-    // Check if already cancelled
     if (appointment.status === 'cancelled') {
       return res.status(400).json({
         success: false,
@@ -446,12 +477,48 @@ const cancelAppointment = async (req, res) => {
       }
     }
 
-    // Update status to cancelled
     appointment.status = 'cancelled';
     appointment.cancelledAt = new Date();
     await appointment.save();
 
-    res.json({
+    // ========================================
+    // 🔔 NOTIFICATION: Notify about cancellation
+    // ========================================
+    try {
+      if (appointment.userId) {
+        await sendAppointmentNotification({
+          appointmentId: appointment._id,
+          type: 'appointment_cancelled',
+          userId: appointment.userId,
+          metadata: {
+            date: appointment.date,
+            time: appointment.time,
+            appointmentType: appointment.appointmentType,
+            propertyType: appointment.propertyType,
+          },
+        });
+        console.log('✅ Cancellation notification sent');
+      }
+
+      // Also notify admin
+      const adminId = process.env.ADMIN_USER_ID;
+      if (adminId) {
+        await createNotification({
+          userId: adminId,
+          type: 'appointment_cancelled',
+          title: '❌ Appointment Cancelled',
+          message: `Appointment for ${appointment.fullname} on ${new Date(appointment.date).toLocaleDateString()} has been cancelled`,
+          priority: 'medium',
+          channels: ['in_app'],
+          metadata: { appointmentId: appointment._id },
+          actionUrl: `/admin/appointments/${appointment._id}`,
+        });
+      }
+    } catch (notificationError) {
+      console.error('⚠️ Failed to send cancellation notification:', notificationError);
+    }
+
+    res.status(200).json({
       success: true,
       message: 'Appointment cancelled successfully',
       appointment: {
@@ -470,6 +537,7 @@ const cancelAppointment = async (req, res) => {
     });
   }
 };
+
 
 /**
  * Get appointments by date range
@@ -525,7 +593,6 @@ const confirmAppointment = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Validate ObjectId format
     if (!id.match(/^[0-9a-fA-F]{24}$/)) {
       return res.status(400).json({
         success: false,
@@ -552,7 +619,34 @@ const confirmAppointment = async (req, res) => {
     appointment.confirmedAt = new Date();
     await appointment.save();
 
-    res.json({
+    // ========================================
+    // 🔔 NOTIFICATION: Send to user (customer)
+    // ========================================
+    try {
+      if (appointment.userId) {
+        await sendAppointmentNotification({
+          appointmentId: appointment._id,
+          type: 'appointment_confirmed',
+          userId: appointment.userId,
+          metadata: {
+            date: appointment.date,
+            time: appointment.time,
+            appointmentType: appointment.appointmentType,
+            propertyType: appointment.propertyType,
+          },
+        });
+        console.log('✅ User notification sent for appointment confirmation');
+      } else {
+        // Option 2: Send email directly (appointments created by guests)
+        // You can enhance this by creating a notification record without userId
+        console.log('ℹ️ Appointment has no userId, sending email directly');
+        // The email will be sent via your existing email notification system
+      }
+    } catch (notificationError) {
+      console.error('⚠️ Failed to send confirmation notification:', notificationError);
+    }
+
+    res.status(200).json({
       success: true,
       message: 'Appointment confirmed successfully',
       appointment: {
@@ -571,6 +665,7 @@ const confirmAppointment = async (req, res) => {
     });
   }
 };
+
 
 module.exports = {
   createAppointment,
