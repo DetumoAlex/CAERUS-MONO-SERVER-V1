@@ -97,7 +97,7 @@ async function createNotification({
 
     // 3. Push notification (future implementation)
     if (channels.includes("push") && userPrefs.push) {
-      // TODO: Implement web push notifications
+  
       console.log("📱 Push notifications not yet implemented");
     }
 

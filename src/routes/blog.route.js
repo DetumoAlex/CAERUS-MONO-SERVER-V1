@@ -50,7 +50,7 @@ router.get('/health', (req, res) => {
 router.get('/admin/stats', authMiddleware, authorizeAdmin, blogController.getBlogStats);
 
 // Get all blogs (including drafts) - admin only
-router.get('/admin/all', authMiddleware, authorizeAdmin, blogController.getAllBlogs);
+router.get('/all', authMiddleware, blogController.getAllBlogs);
 
 // Get scheduled blogs - admin only
 router.get('/admin/scheduled', authMiddleware, authorizeAdmin, blogController.getScheduledBlogs);

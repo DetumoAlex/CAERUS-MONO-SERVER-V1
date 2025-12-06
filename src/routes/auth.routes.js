@@ -65,6 +65,10 @@ router.post(
 router.post(
   "/forgot-password",
   validate(schemas.forgotPassword),
+  (req, res, next) => {
+    console.log("🔍 Forgot password endpoint hit with:", req.body);
+    next();
+  },
   authController.forgotPassword
 );
 
