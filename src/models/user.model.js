@@ -13,6 +13,15 @@ const userSchema = new mongoose.Schema({
   // Google OAuth ID (if applicable). Unique but sparse (can be null for email/password users)
   googleId: { type: String, unique: true, sparse: true },
 
+  profilePicture: {
+    type: String,
+  },
+  authProvider: {
+    type: String,
+    enum: ["local", "google"],
+    default: "local",
+  },
+
   // User's email address. Required and must be unique
   email: { type: String, unique: true, required: true },
 
@@ -23,7 +32,9 @@ const userSchema = new mongoose.Schema({
   phone: { type: String },
 
   // User's hashed password (optional if using OAuth)
-  password: { type: String, required: true, default: false },
+  password: { type: String, required: function () {
+    return this.authProvider === "local";
+  } },
 
   // User's role within the system (user or admin)
   role: { type: String, enum: ["user", "admin"], default: "user" },

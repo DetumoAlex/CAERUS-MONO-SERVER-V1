@@ -1,8 +1,9 @@
 const User = require("../models/user.model");
 const bcrypt = require("bcrypt");
-const { generateToken } = require("../config/jwt");
-const { createSession } = require("./session.service");
 const Session = require("../models/session.model");
+const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
+
 
 /**
  * Registers a new user in the system.
@@ -53,56 +54,67 @@ const registerUser = async ({
  *
  * @throws {Error} - If user is not found or password is invalid.
  */
-const loginUser = async ({ email, password }, { ipAddress, userAgent }) => {
-  // Find user by email
-  const user = await User.findOne({ email });
-  if (!user) throw new Error("Invalid credentials");
+const loginUser = async (credentials, sessionData) => {
+  let user;
 
-  // Check if the password matches the stored hashed password
-  const isMatch = await user.comparePassword(password);
-  if (!isMatch) throw new Error("Invalid credentials");
+  // ✅ Handle Google Auth differently
+  if (credentials.isGoogleAuth) {
+    user = credentials.user; // User already authenticated by passport
+  } else {
+    // Regular email/password login
+    const { email, password } = credentials;
 
-  // if (!user.isVerified) {
-  //   const msg = user.role === 'admin'
-  //     ? 'Your admin account has not been verified yet. Please contact an existing admin.'
-  //     : 'Your account is not verified yet.';
-  //   throw new Error(msg);
-  // }
-  if (user.role === "admin" && !user.isVerified) {
-    throw new Error(
-      "Your admin account has not been verified yet. Please contact an existing admin."
-    );
+    user = await User.findOne({ email });
+    if (!user) {
+      const error = new Error("Invalid email or password.");
+      error.statusCode = 401;
+      throw error;
+    }
+
+    if (!user.isVerified) {
+      const error = new Error("Please verify your email before logging in.");
+      error.statusCode = 403;
+      throw error;
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+    if (!isPasswordValid) {
+      const error = new Error("Invalid email or password.");
+      error.statusCode = 401;
+      throw error;
+    }
   }
 
-  // Create a session for this login
-  const session = await createSession({
-    userId: user.id,
-    ipAddress,
-    userAgent,
-    expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7), // 7 days
+  // Generate JWT token
+  const token = jwt.sign(
+    {
+      id: user._id,
+      email: user.email,
+      role: user.role,
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" }
+  );
+
+  // Create session
+  const sessionId = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+  const session = await Session.create({
+    userId: user._id,
+    sessionId,
+    token,
+    expiresAt,
+    ipAddress: sessionData.ipAddress,
+    userAgent: sessionData.userAgent,
+    isActive: true,
   });
 
-  // Generate a JWT token using your shared generateToken util
-  const token = generateToken({
-    id: user.id,
-    email: user.email,
-    role: user.role,
-    isVerified: user.isVerified,
-    sid: session.sessionId,
-  });
-
-  // Convert user doc to plain JS object and remove password
-  const userObj = user.toObject();
-  delete userObj.password;
-
-  // Return user, token, and session metadata
   return {
-    user: userObj,
+    user,
     token,
     session: {
-      id: session.sessionId,
-      ipAddress: session.ipAddress,
-      userAgent: session.userAgent,
+      sid: session.sessionId,
       expiresAt: session.expiresAt,
     },
   };

@@ -38,6 +38,7 @@ const {
   disableUser,
   enableUser,
 } = require("../controllers/admin.controller");
+const { loginUser } = require("../services/auth.service");
 
 // Auth routes
 
@@ -80,19 +81,61 @@ router.post(
 );
 
 // Google OAuth callback (for browser-based OAuth redirect flow)
+
 router.get(
-  "/google",
-  passport.authenticate("google", { scope: ["profile", "email"] })
+  '/google',
+  passport.authenticate('google', {
+    scope: ['profile', 'email'],
+  })
 );
 
-// Callback URL Google will hit after auth
 router.get(
-  "/google/callback",
-  passport.authenticate("google", {
+  '/google/callback',
+  passport.authenticate('google', {
+    failureRedirect: `${process.env.CLIENT_URL}/login?error=google_auth_failed`,
     session: false,
-    failureRedirect: "/login",
   }),
-  authController.continueWithGoogle
+  async (req, res) => {
+    try {
+      const user = req.user;
+
+      console.log('✅ Google OAuth successful for:', user.email);
+
+      // ✅ Use existing loginUser service
+      const result = await loginUser(
+        { 
+          isGoogleAuth: true, 
+          user: user 
+        },
+        {
+          ipAddress: req.ip || req.connection.remoteAddress || 'unknown',
+          userAgent: req.get('User-Agent') || 'Unknown',
+        }
+      );
+
+      const { token, session } = result;
+
+      // Prepare user data for frontend
+      const userData = {
+        id: user._id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        profilePicture: user.profilePicture,
+      };
+
+      console.log('✅ Redirecting to frontend with token');
+
+      // Redirect to frontend with token and user data
+      const redirectUrl = `${process.env.CLIENT_URL}/auth/google/success?token=${token}&user=${encodeURIComponent(JSON.stringify(userData))}&session=${encodeURIComponent(JSON.stringify(session))}`;
+
+      res.redirect(redirectUrl);
+      
+    } catch (error) {
+      console.error('❌ Google callback error:', error);
+      res.redirect(`${process.env.CLIENT_URL}/login?error=authentication_failed`);
+    }
+  }
 );
 
 router.post("/logout", authMiddleware, authController.logout);

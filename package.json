@@ -24,6 +24,7 @@
     "ejs": "^3.1.10",
     "express": "^5.1.0",
     "express-rate-limit": "^8.2.1",
+    "express-session": "^1.18.2",
     "googleapis": "^166.0.0",
     "helmet": "^8.1.0",
     "joi": "^18.0.1",

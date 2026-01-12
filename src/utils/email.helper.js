@@ -4,44 +4,56 @@ const ejs = require("ejs");
 require("dotenv").config();
 const nodemailer = require("nodemailer");
 
-// Create Gmail transporter
+
 const transporter = nodemailer.createTransport({
-  service: "gmail",
+  host: process.env.EMAIL_HOST,
+  port: parseInt(process.env.EMAIL_PORT),
+  secure: process.env.EMAIL_SECURE === 'true', 
   auth: {
     user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
+    pass: process.env.EMAIL_PASS, 
   },
+  pool: true,
+  maxConnections: 5,
+  maxMessages: 100,
+  logger: true,
+  debug: false, 
+});
+
+// ✅ Verify transporter on startup
+transporter.verify(function (error, success) {
+  if (error) {
+    console.error('❌ Email configuration error:', error);
+  } else {
+    console.log('✅ Email server is ready to send messages');
+  }
 });
 
 /**
  * Render and send an EJS email template.
- *
- * @param {string} to - Recipient email
- * @param {Object} data - Data to inject into the EJS template
- * @param {string} templateName - Filename of the EJS template
- * @param {string} subject - Email subject line
  */
 const sendEmailTemplate = async (to, data, templateName, subject) => {
   const templatePath = path.join(__dirname, "..", "emails", templateName);
   console.log("Template path:", templatePath);
   const template = fs.readFileSync(templatePath, "utf-8");
-  const html = ejs.render(template, data); // render HTML with user data
+  const html = ejs.render(template, data);
 
   const mailOptions = {
     from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
     to,
     subject,
-    html, // <-- rendered HTML body
+    html,
   };
 
   const info = await transporter.sendMail(mailOptions);
+  console.log('✅ Email sent:', info.messageId);
   return info;
 };
 
 // OTP email
-const sendOtpEmail = async (to, fullName, otp, expiration) => {
+const sendOtpEmail = async (email, fullName, otp, expiration) => {
   return await sendEmailTemplate(
-    to,
+    email,
     { fullName, otp, expiration },
     "otpEmail.ejs",
     "Your Caerus OTP"
@@ -89,9 +101,6 @@ const resetSuccessful = async (to, fullName) => {
 
 /**
  * Generate email HTML content using EJS template
- * @param {string} templateName - Name of the EJS template
- * @param {Object} templateData - Data to pass to template
- * @returns {Promise<string>} - Rendered HTML content
  */
 const generateEmailHTML = async (templateName, templateData) => {
   try {
@@ -104,15 +113,12 @@ const generateEmailHTML = async (templateName, templateData) => {
     return htmlContent;
   } catch (error) {
     console.error("❌ Error rendering email template:", error);
-    // Fallback to inline HTML if template fails
     return generateFallbackHTML(templateData);
   }
 };
 
 /**
  * Fallback HTML generator if EJS template fails
- * @param {Object} data - Template data
- * @returns {string} - Fallback HTML content
  */
 const generateFallbackHTML = (data) => {
   return `
@@ -164,12 +170,6 @@ const generateFallbackHTML = (data) => {
 
 /**
  * Send certificate email with attachment
- * @param {string} userEmail - Recipient email address
- * @param {string} userName - Recipient name
- * @param {Object} investmentData - Investment details
- * @param {string} certificatePath - Path to certificate PDF
- * @param {Object} options - Additional email options
- * @returns {Promise<Object>} - Email sending result
  */
 const sendCertificateEmail = async (
   userEmail,
@@ -179,9 +179,6 @@ const sendCertificateEmail = async (
   options = {}
 ) => {
   try {
-    const transporter = createTransporter();
-
-    // Prepare template data
     const templateData = {
       userName: userName || "Valued Investor",
       userEmail: userEmail,
@@ -194,7 +191,6 @@ const sendCertificateEmail = async (
         process.env.EMAIL_USER,
     };
 
-    // Generate email HTML (using your EJS template or fallback)
     const htmlContent = await generateEmailHTML(
       "certificate_email",
       templateData
@@ -235,11 +231,6 @@ const sendCertificateEmail = async (
 
 /**
  * Send simple notification email
- * @param {string} to - Recipient email
- * @param {string} subject - Email subject
- * @param {string} templateName - EJS template name
- * @param {Object} templateData - Data for template
- * @returns {Promise<Object>} - Email sending result
  */
 const sendNotificationEmail = async (
   to,
@@ -248,7 +239,6 @@ const sendNotificationEmail = async (
   templateData
 ) => {
   try {
-    const transporter = createTransporter();
     const htmlContent = await generateEmailHTML(templateName, templateData);
 
     const mailOptions = {
@@ -278,11 +268,9 @@ const sendNotificationEmail = async (
 
 /**
  * Verify email configuration
- * @returns {Promise<boolean>} - Configuration validity
  */
 const verifyEmailConfig = async () => {
   try {
-    const transporter = createTransporter();
     await transporter.verify();
     console.log("✅ Email configuration verified");
     return true;
@@ -294,8 +282,6 @@ const verifyEmailConfig = async () => {
 
 /**
  * Send investment payment confirmation email
- * @param {Object} user - user details { email, firstName, lastName }
- * @param {Object} investment - investment details
  */
 const sendPaymentConfirmation = async (user, investment) => {
   try {
@@ -308,7 +294,6 @@ const sendPaymentConfirmation = async (user, investment) => {
       investment: investment,
     });
 
-    // Validate required parameters
     if (!user || !user.email) {
       throw new Error("User email is required");
     }
@@ -317,7 +302,6 @@ const sendPaymentConfirmation = async (user, investment) => {
       throw new Error("Investment data is required");
     }
 
-    // Set defaults for missing data
     const emailUser = {
       email: user.email,
       firstName: user.firstName || "Valued Investor",
@@ -335,13 +319,11 @@ const sendPaymentConfirmation = async (user, investment) => {
       paymentDate: investment.paymentDate || new Date(),
     };
 
-    // 2️⃣ Load EJS template
     const templatePath = path.join(
       __dirname,
       "../emails/payment-confirmation.ejs"
     );
 
-    // Check if template file exists
     if (!fs.existsSync(templatePath)) {
       console.error("❌ Email template not found at:", templatePath);
       throw new Error(`Email template not found: ${templatePath}`);
@@ -349,20 +331,17 @@ const sendPaymentConfirmation = async (user, investment) => {
 
     const template = fs.readFileSync(templatePath, "utf-8");
 
-    // 3️⃣ Render template with user + investment data
     const html = ejs.render(template, {
       userName: emailUser.firstName,
       userEmail: emailUser.email,
       user: emailUser,
       investment: {
         ...emailInvestment,
-        // Map the correct field names for your template
         _id: emailInvestment.investmentPropertyId,
         propertyName: emailInvestment.investmentPropertyId,
-        unitsBought: emailInvestment.unitsBought || 1, // Add units calculation
-        createdAt: new Date(), // Current date for payment confirmation
+        unitsBought: emailInvestment.unitsBought || 1,
+        createdAt: new Date(),
       },
-      // Additional template variables for the Coerus template
       properties: [
         {
           name: emailInvestment.investmentPropertyId,
@@ -374,7 +353,6 @@ const sendPaymentConfirmation = async (user, investment) => {
         process.env.DASHBOARD_URL || "https://app.coerus.com/dashboard",
     });
 
-    // 4️⃣ Send email
     const mailOptions = {
       from: process.env.EMAIL_USER,
       to: emailUser.email,
@@ -397,13 +375,11 @@ const sendPaymentConfirmation = async (user, investment) => {
 
 /**
  * Alternative function that accepts userId and fetches user data
- * This is for your investment service if you prefer to pass userId
  */
 const sendPaymentConfirmationByUserId = async (userId, investment) => {
   try {
     const axios = require("axios");
 
-    // Fetch user from auth-service
     const response = await axios.get(
       `${process.env.AUTH_SERVICE_URL}/users/${userId}`,
       {
@@ -414,8 +390,6 @@ const sendPaymentConfirmationByUserId = async (userId, investment) => {
     );
 
     const user = response.data;
-
-    // Use the main function
     return await exports.sendPaymentConfirmation(user, investment);
   } catch (err) {
     console.error("❌ Failed to fetch user and send email:", err.message);
@@ -428,8 +402,6 @@ const sendPaymentConfirmationByUserId = async (userId, investment) => {
  */
 const notifyCaerus = async ({ name, email, phone, subject, message }) => {
   try {
-    // const transporter = createTransporter();
-
     const templatePath = path.join(
       __dirname,
       "..",
@@ -445,14 +417,13 @@ const notifyCaerus = async ({ name, email, phone, subject, message }) => {
     });
 
     const mailOptions = {
-      from: `"Cearus Contact Form" <${process.env.EMAIL_USER}>`,
-      to: process.env.ADMIN_EMAIL || "admin@cearus.com",
+      from: `"Caerus Contact Form" <${process.env.EMAIL_USER}>`,
+      to: process.env.ADMIN_EMAIL || "admin@caerus.com",
       subject: `New Contact Form Submission: ${subject}`,
       html,
     };
 
     await transporter.sendMail(mailOptions);
-
     console.log(`✅ Admin notification sent for contact from: ${email}`);
   } catch (error) {
     console.error("❌ Error sending admin notification:", error);
@@ -465,24 +436,23 @@ const notifyCaerus = async ({ name, email, phone, subject, message }) => {
  */
 const acknowledgeUser = async ({ name, email }) => {
   try {
-    // const transporter = createTransporter();
-
     const templatePath = path.join(
-      __dirname, "..",
+      __dirname,
+      "..",
       "emails/acknowledge-user.ejs"
     );
 
     const html = await ejs.renderFile(templatePath, {
       name,
-      websiteUrl: process.env.WEBSITE_URL || "https://cearus.com",
+      websiteUrl: process.env.WEBSITE_URL || "https://caerus.com",
       contactPhone: process.env.CONTACT_PHONE || "+234-XXX-XXX-XXXX",
       year: new Date().getFullYear(),
     });
 
     const mailOptions = {
-      from: `"Cearus Real Estate" <${process.env.EMAIL_USER}>`,
+      from: `"Caerus Real Estate" <${process.env.EMAIL_USER}>`,
       to: email,
-      subject: "We received your message - Cearus Real Estate",
+      subject: "We received your message - Caerus Real Estate",
       html,
     };
 
@@ -499,22 +469,20 @@ const acknowledgeUser = async ({ name, email }) => {
  */
 const sendReplyEmail = async ({ name, email, replyMessage }) => {
   try {
-    // const transporter = createTransporter();
-
     const templatePath = path.join(__dirname, "..", "emails/reply-to-user.ejs");
 
     const html = await ejs.renderFile(templatePath, {
       name,
       replyMessage,
       contactPhone: process.env.CONTACT_PHONE || "+234-XXX-XXX-XXXX",
-      adminEmail: process.env.ADMIN_EMAIL || "support@cearus.com",
+      adminEmail: process.env.ADMIN_EMAIL || "support@caerus.com",
       year: new Date().getFullYear(),
     });
 
     const mailOptions = {
-      from: `"Cearus Real Estate" <${process.env.EMAIL_USER}>`,
+      from: `"Caerus Real Estate" <${process.env.EMAIL_USER}>`,
       to: email,
-      subject: "Response to Your Inquiry - Cearus Real Estate",
+      subject: "Response to Your Inquiry - Caerus Real Estate",
       html,
     };
 

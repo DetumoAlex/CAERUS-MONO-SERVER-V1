@@ -20,6 +20,7 @@ const register = async (req, res, next) => {
   try {
     const { email, password, fullName, role } = req.body;
 
+    // ✅ Input validation
     if (!email || !password || !fullName) {
       return res
         .status(400)
@@ -45,41 +46,71 @@ const register = async (req, res, next) => {
         .json({ message: "Name must be at least 2 characters long." });
     }
 
-    // Attempt registration first
-    const { user } = await registerUser({
-      email,
-      password,
-      fullName,
-      isVerified: false,
-      role,
-    });
-
-    // Then send OTP
-    // await sendOtp(email, fullName);
-    const otpDetails = await sendOtp(email, fullName); // This should return otp and expiration
-    // await sendOtpEmail(email, fullName, otpDetails.otp, otpDetails.expiration);
-
-    return res.status(201).json({
-      status: 201,
-      message: "Registration successful. OTP sent to your email.",
-    });
-  } catch (error) {
-    if (error.message === "Email already registered") {
+    // ✅ Check if email already exists BEFORE creating user
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
       return res
         .status(409)
         .json({ status: 409, message: "Email already in use." });
     }
 
+    // ✅ STEP 1: Try to send OTP FIRST (before creating user)
+    let otpDetails;
+    try {
+      otpDetails = await sendOtp(email, fullName, true);
+      console.log('✅ OTP sent successfully to:', email);
+    } catch (otpError) {
+      console.error('❌ Failed to send OTP:', otpError.message);
+      return res.status(500).json({
+        status: 500,
+        message: "Failed to send verification email. Please try again later.",
+      });
+    }
+
+    // ✅ STEP 2: Only create user if OTP was sent successfully
+    let user;
+    try {
+      const result = await registerUser({
+        email,
+        password,
+        fullName,
+        isVerified: false,
+        role,
+      });
+      user = result.user;
+      console.log('✅ User created successfully:', user.email);
+    } catch (userError) {
+      // If user creation fails after OTP was sent, clean up the OTP
+      await Otp.deleteMany({ email });
+      console.error('❌ User creation failed:', userError.message);
+      
+      if (userError.message === "Email already registered") {
+        return res
+          .status(409)
+          .json({ status: 409, message: "Email already in use." });
+      }
+      
+      throw userError; // Re-throw to be caught by outer catch
+    }
+
+    // ✅ Both OTP sent AND user created successfully
+    return res.status(201).json({
+      status: 201,
+      message: "Registration successful. OTP sent to your email.",
+    });
+
+  } catch (error) {
     if (error.name === "ValidationError") {
       return res.status(400).json({ status: 400, message: error.message });
     }
 
-    console.error(error);
+    console.error('❌ Registration error:', error);
     return res
       .status(500)
       .json({ status: 500, message: "An unexpected error occurred." });
   }
 };
+
 
 // ✅ verifyUserOtp
 const verifyUserOtp = async (req, res, next) => {
@@ -89,7 +120,7 @@ const verifyUserOtp = async (req, res, next) => {
     if (!email || !code) {
       return res
         .status(400)
-        .json({ status: 400, message: "Email and OTP code are required." });
+        .json({ status: 400, message: "OTP code required." });
     }
 
     // Step 1: Verify the OTP only

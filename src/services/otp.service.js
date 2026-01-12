@@ -16,22 +16,40 @@ const MAX_ATTEMPTS = 5;
  * @param {string} email
  * @param {string} fullName
  */
+
 const sendOtp = async (email, fullName, sendVerificationEmail = true) => {
-  await Otp.deleteMany({ email });
+  try {
+    // Clean up any existing OTPs for this email
+    await Otp.deleteMany({ email });
 
-  const code = crypto.randomInt(100000, 999999).toString();
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-  const hashedCode = await bcrypt.hash(code, 10);
+    // Generate OTP
+    const code = crypto.randomInt(100000, 999999).toString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const hashedCode = await bcrypt.hash(code, 10);
 
-  await Otp.create({ email, code: hashedCode, expiresAt });
+    // Save OTP to database
+    await Otp.create({ email, code: hashedCode, expiresAt });
 
-   if (sendVerificationEmail) {
-    await sendOtpEmail(email, fullName, code, 10);
+    // Send email if required
+    if (sendVerificationEmail) {
+      try {
+        await sendOtpEmail(email, fullName, code, 10);
+        console.log('✅ OTP email sent to:', email);
+      } catch (emailError) {
+        // If email fails, delete the OTP we just created
+        await Otp.deleteMany({ email });
+        console.error('❌ Email send failed, OTP deleted:', emailError);
+        throw new Error('Failed to send verification email. Please try again.');
+      }
+    }
+
+    return { otp: code, expiration: expiresAt };
+    
+  } catch (error) {
+    console.error('❌ sendOtp error:', error);
+    throw error;
   }
-
-   return { otp: code, expiration: expiresAt };
 };
-
 /**
  * Verifies an OTP for a given email.
  *

@@ -3,6 +3,7 @@ require('dotenv').config();
 
 // Import core dependencies
 const express = require('express')
+const session = require('express-session');
 const helmet = require('helmet');
 const passport = require('./config/passport');
 const http = require('http');
@@ -26,7 +27,7 @@ app.set('io', io);
 // Enable CORS
 
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || '*', // Allow any origin or your frontend URL
+  origin: process.env.CLIENT_URL || 'https://localhost:5173', // Allow any origin or your frontend URL
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   credentials: true,
 }));
@@ -37,10 +38,22 @@ app.use(helmet({
   contentSecurityPolicy: false,
 }));
 app.use(passport.initialize());
-// app.use(limiter);
 app.use(express.json());
-// app.use(logger);
 
+
+app.use(session({
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: process.env.NODE_ENV === 'production', // true in production (HTTPS)
+    maxAge: 24 * 60 * 60 * 1000, // 24 hours
+  },
+}));
+
+// ✅ Initialize Passport
+app.use(passport.initialize());
+app.use(passport.session());
 
 // Routes
 app.use('/api/v1/auth', authRoutes);
