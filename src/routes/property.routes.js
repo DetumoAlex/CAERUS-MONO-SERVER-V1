@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 
 const {createProperty,
+  quickCreateProperty,
   getAllProperties,
   getPropertyById,
   updateProperty,
@@ -25,6 +26,15 @@ router.get("/", getAllProperties);
 router.get("/:id", getPropertyById);
 
 // Admin Routes
+// Quick create for admin (simpler interface)
+router.post(
+  "/quick-create", 
+  authMiddleware, 
+  authorizeAdmin, 
+  upload.array("images", 5),
+  validate(createPropertySchema),
+  quickCreateProperty
+);
 router.post("/", authMiddleware, authorizeAdmin, upload.array("images", 5), validate(createPropertySchema), createProperty);
 router.put("/:id", authMiddleware, authorizeAdmin, upload.array("images", 5), validate(updatePropertySchema), updateProperty);
 router.patch("/:id/status", authMiddleware, authorizeAdmin, updatePropertyStatus);

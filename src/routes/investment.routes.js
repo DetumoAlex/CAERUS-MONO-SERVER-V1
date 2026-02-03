@@ -24,7 +24,7 @@ router.get("/test", (req, res) => {
 // Create new investment
 router.post("/start", authMiddleware, investmentController.startInvestment);
 // Admin - Get all investments
-router.get("/", authMiddleware, authorizeAdmin, investmentController.getAllInvestments);
+router.get("/", authMiddleware, investmentController.getAllInvestments);
 
 // User - Get my investments
 router.get("/:id", authMiddleware, investmentController.getUserInvestments);

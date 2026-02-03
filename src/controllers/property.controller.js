@@ -57,7 +57,109 @@ const createProperty = asyncHandler(async (req, res) => {
     data: property,
   });
 });
+/**
+ * @desc Quick create property (simplified for admin)
+ * @route POST /api/properties/quick-create
+ * @access Admin only
+ */
+const quickCreateProperty = asyncHandler(async (req, res) => {
+  const {
+    propertyName,
+    location,
+    propertyType,
+    aboutProperty,
+    totalPrice,
+    unitsAvailable,
+    profitability, // e.g., 8.5 means 8.5% ROI
+    
+    // Category pricing
+    goldPricePerUnit,
+    platinumPricePerUnit,
+    diamondPricePerUnit,
+  } = req.body;
 
+  // Validation
+  if (!propertyName || !location || !totalPrice || !unitsAvailable || !profitability) {
+    return res.status(400).json({
+      success: false,
+      message: "propertyName, location, totalPrice, unitsAvailable, and profitability are required"
+    });
+  }
+
+  if (!goldPricePerUnit && !platinumPricePerUnit && !diamondPricePerUnit) {
+    return res.status(400).json({
+      success: false,
+      message: "At least one category price (gold/platinum/diamond) is required"
+    });
+  }
+
+  // Build categoryDetails
+  const categoryDetails = {};
+  
+  if (goldPricePerUnit) {
+    categoryDetails.gold = {
+      pricePerUnit: goldPricePerUnit,
+      minInvestment: goldPricePerUnit,
+      roiPercentage: profitability
+    };
+  }
+  
+  if (platinumPricePerUnit) {
+    categoryDetails.platinum = {
+      pricePerUnit: platinumPricePerUnit,
+      minInvestment: platinumPricePerUnit,
+      roiPercentage: profitability
+    };
+  }
+  
+  if (diamondPricePerUnit) {
+    categoryDetails.diamond = {
+      pricePerUnit: diamondPricePerUnit,
+      minInvestment: diamondPricePerUnit,
+      roiPercentage: profitability
+    };
+  }
+
+  // Calculate min/max from category prices
+  const prices = [goldPricePerUnit, platinumPricePerUnit, diamondPricePerUnit].filter(Boolean);
+  const minAmountPerUnit = Math.min(...prices);
+  const maxAmountPerUnit = Math.max(...prices);
+
+  // Calculate yearly return
+  const yearlyReturn = profitability;
+
+  // Upload images
+  let propertyPictures = [];
+  if (req.files && req.files.length > 0) {
+    propertyPictures = await uploadImagesToCloudinary(req.files, "properties");
+  }
+
+  // Create property
+  const property = await propertyService.createProperty({
+    propertyName,
+    location,
+    propertyType: propertyType || "Residential",
+    aboutProperty: aboutProperty || "",
+    minAmountPerUnit,
+    maxAmountPerUnit,
+    profitability,
+    totalPrice,
+    unitsAvailable,
+    yearlyReturn,
+    performanceTrend: [], // Can be added later
+    categoryDetails,
+    status: "active",
+    createdBy: req.user._id,
+    propertyPictures,
+    isPublished: true,
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Property created successfully and is now available for users to invest",
+    data: property,
+  });
+});
 /**
  * @desc Get all properties
  * @route GET /api/properties
@@ -188,6 +290,7 @@ const deleteProperty = asyncHandler(async (req, res) => {
 
 module.exports = {
   createProperty,
+  quickCreateProperty,
   getAllProperties,
   getPropertyById,
   updateProperty,

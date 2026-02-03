@@ -16,6 +16,8 @@ const propertyRoutes = require('./routes/property.routes');
 const investmentRoutes = require('./routes/investment.routes');
 const transactionRoutes = require('./routes/transaction.routes');
 const webhookRoutes = require('./routes/webhook.routes');
+const watchlistRoutes = require('./routes/watchlist.routes');
+const cartRoutes = require('./routes/cart.routes');
 
 // Initialize Express app
 const app = express();
@@ -65,6 +67,9 @@ app.use('/api/v1/blogs', require('./routes/blog.route'));
 app.use('/api/v1/appointments', require('./routes/appointment.route'));
 app.use('/api/v1/contacts', require('./routes/contact.routes'));
 app.use('/api/v1/messages', require('./routes/message.routes'));
+app.use('/api/v1/watchlist', watchlistRoutes);
+app.use('/api/v1/cart', cartRoutes);
+
 
 
 // Health check

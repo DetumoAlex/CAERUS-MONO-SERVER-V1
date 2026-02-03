@@ -2,9 +2,8 @@ const bcrypt = require("bcrypt");
 const User = require("../models/user.model");
 const dotenv = require("dotenv");
 dotenv.config();
-// const {registerUser} = require("../services/auth.service")
+const {registerUser} = require("../services/auth.service")
 const {
-  registerUser,
   getAllUsersService,
   getSingleUserService,
   disableUserService,
@@ -41,7 +40,7 @@ const registerAdmin = async (req, res) => {
 
 const createAdmin = async (req, res) => {
   try {
-    const { email, password, adminInviteCode } = req.body;
+    const { email, password, fullName, adminInviteCode } = req.body;
 
     // Validate the secret invite code
     if (adminInviteCode !== process.env.ADMIN_INVITE_CODE) {
@@ -67,13 +66,19 @@ const createAdmin = async (req, res) => {
       email,
       password: hashedPassword,
       role: "admin",
-      isVerified: false,
+      isVerified: true,
     });
 
     return res.status(201).json({
       status: 201,
-      message: "Admin registered. Awaiting approval.",
-      admin: newAdmin,
+      message: "Admin registered.",
+      admin: {
+        id: user._id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        isVerified: user.isVerified,
+      }
     });
   } catch (error) {
     console.error("Register Admin Error:", error.message);
@@ -82,34 +87,34 @@ const createAdmin = async (req, res) => {
 };
 
 // POST /admin/verify/:userId
-const verifyAdmin = async (req, res) => {
-  try {
-    // Only allow verified admins to verify others
-    if (req.user.role !== "admin" || !req.user.isVerified) {
-      return res
-        .status(403)
-        .json({ message: "Only verified admins can verify other admins." });
-    }
+// const verifyAdmin = async (req, res) => {
+//   try {
+//     // Only allow verified admins to verify others
+//     if (req.user.role !== "admin" || !req.user.isVerified) {
+//       return res
+//         .status(403)
+//         .json({ message: "Only verified admins can verify other admins." });
+//     }
 
-    const { userId } = req.params;
+//     const { userId } = req.params;
 
-    const user = await User.findById(userId);
-    if (!user || user.role !== "admin") {
-      return res.status(404).json({ message: "Admin not found" });
-    }
+//     const user = await User.findById(userId);
+//     if (!user || user.role !== "admin") {
+//       return res.status(404).json({ message: "Admin not found" });
+//     }
 
-    if (user.isVerified) {
-      return res.status(400).json({ message: "Admin is already verified" });
-    }
+//     if (user.isVerified) {
+//       return res.status(400).json({ message: "Admin is already verified" });
+//     }
 
-    user.isVerified = true;
-    await user.save();
+//     user.isVerified = true;
+//     await user.save();
 
-    res.status(200).json({ message: "Admin verified successfully", user });
-  } catch (err) {
-    res.status(500).json({ message: "Server error" });
-  }
-};
+//     res.status(200).json({ message: "Admin verified successfully", user });
+//   } catch (err) {
+//     res.status(500).json({ message: "Server error" });
+//   }
+// };
 
 const getAllAdmins = async (req, res) => {
   try {
@@ -191,7 +196,7 @@ const enableUser = async (req, res) => {
 module.exports = {
   createAdmin,
   registerAdmin,
-  verifyAdmin,
+  // verifyAdmin,
   getAllAdmins,
   getAllUsers,
   getUserById,

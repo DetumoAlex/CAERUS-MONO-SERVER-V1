@@ -91,6 +91,7 @@ const loginUser = async (credentials, sessionData) => {
       id: user._id,
       email: user.email,
       role: user.role,
+      isVerified: user.isVerified,
     },
     process.env.JWT_SECRET,
     { expiresIn: "7d" }

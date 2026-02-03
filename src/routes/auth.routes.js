@@ -31,7 +31,7 @@ const {
 const {
   registerAdmin,
   createAdmin,
-  verifyAdmin,
+  // verifyAdmin,
   getAllAdmins,
   getAllUsers,
   getUserById,
@@ -149,7 +149,7 @@ router.post("/admin/register", registerAdmin);
 router.post("/admin/create", createAdmin);
 
 // Verify invited admin
-router.patch("/admin/verify/:userId", authMiddleware, verifyAdmin);
+// router.patch("/admin/verify/:userId", authMiddleware, verifyAdmin);
 
 // Simple test route
 router.get("/admin", authMiddleware, authorizeAdmin, (req, res) => {

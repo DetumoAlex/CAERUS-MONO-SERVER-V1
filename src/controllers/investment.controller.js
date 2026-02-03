@@ -1,11 +1,13 @@
 const Investment = require("../models/investment.model");
 const { getPropertyById } = require("../services/property.service");
-const { createInvestmentCertificate, cleanupTempFile} = require("../utils/certificateGenerator")
-const {sendCertificateEmail} = require("../utils/email.helper");
+const {
+  createInvestmentCertificate,
+  cleanupTempFile,
+} = require("../utils/certificateGenerator");
+const { sendCertificateEmail } = require("../utils/email.helper");
 const axios = require("axios");
 
 require("dotenv").config();
-
 
 exports.startInvestment = async (req, res) => {
   try {
@@ -68,6 +70,15 @@ exports.startInvestment = async (req, res) => {
     });
     await newInvestment.save();
 
+    // After creating investment, reduce available units
+    property.unitsAvailable -= unitsBought;
+    await property.save();
+
+    if (property.unitsAvailable <= 0) {
+      property.status = "sold-out";
+      await property.save();
+    }
+
     // 8️⃣ Initialize Paystack transaction
     const paystackRes = await axios.post(
       `${process.env.PAYSTACK_BASE_URL}/transaction/initialize`,
@@ -77,9 +88,9 @@ exports.startInvestment = async (req, res) => {
         metadata: {
           investmentId: newInvestment._id.toString(),
           userId,
-          category
+          category,
         },
-        callback_url: `${process.env.FRONTEND_BASE_URL}/payment-success`
+        callback_url: `${process.env.FRONTEND_BASE_URL}/payment-success`,
       },
       {
         headers: {
@@ -100,31 +111,33 @@ exports.startInvestment = async (req, res) => {
       message: "Investment created. Proceed to payment.",
       investment: newInvestment,
       paymentLink: authorization_url,
-      paymentRef: reference
+      paymentRef: reference,
     });
-
   } catch (error) {
     console.error("Error in startInvestment:", error.response?.data || error);
     return res.status(500).json({
       message: "Internal server error",
-      error: error.response?.data || error.message
+      error: error.response?.data || error.message,
     });
   }
 };
 
 exports.paymentStatusUpdate = async (req, res) => {
   try {
-    console.log("🔍 Payment status update request:", JSON.stringify(req.body, null, 2));
+    console.log(
+      "🔍 Payment status update request:",
+      JSON.stringify(req.body, null, 2)
+    );
     console.log("🔍 Headers:", JSON.stringify(req.headers, null, 2));
 
-    const { 
-      reference, 
-      paymentRef, 
-      investmentId, 
-      userId, 
-      amount, 
+    const {
+      reference,
+      paymentRef,
+      investmentId,
+      userId,
+      amount,
       certificateUrl,
-      paymentStatus = "confirmed" 
+      paymentStatus = "confirmed",
     } = req.body;
 
     // Use reference or paymentRef (webhook might send either)
@@ -138,36 +151,43 @@ exports.paymentStatusUpdate = async (req, res) => {
 
     if (!paymentReference) {
       console.error("❌ Missing payment reference");
-      return res.status(400).json({ message: "Missing payment reference (reference or paymentRef)" });
+      return res.status(400).json({
+        message: "Missing payment reference (reference or paymentRef)",
+      });
     }
 
-    console.log(`🔍 Looking for investment: ${investmentId} with paymentRef: ${paymentReference}`);
+    console.log(
+      `🔍 Looking for investment: ${investmentId} with paymentRef: ${paymentReference}`
+    );
 
     // Find investment by ID first, then verify paymentRef
     const investment = await Investment.findById(investmentId);
 
     if (!investment) {
       console.error("❌ Investment not found:", investmentId);
-      return res.status(404).json({ message: 'Investment not found' });
+      return res.status(404).json({ message: "Investment not found" });
     }
 
     console.log("✅ Investment found:", {
       id: investment._id,
       currentStatus: investment.status,
       currentPaymentStatus: investment.paymentStatus,
-      paymentRef: investment.paymentRef
+      paymentRef: investment.paymentRef,
     });
 
     // Check if payment is already confirmed and investment active
-    if (investment.paymentStatus === "confirmed" && investment.status === "active") {
+    if (
+      investment.paymentStatus === "confirmed" &&
+      investment.status === "active"
+    ) {
       console.log("⚠️ Investment already fully processed");
-      return res.status(200).json({ 
-        message: "Investment already active and payment confirmed", 
+      return res.status(200).json({
+        message: "Investment already active and payment confirmed",
         investment: {
           id: investment._id,
           status: investment.status,
-          paymentStatus: investment.paymentStatus
-        }
+          paymentStatus: investment.paymentStatus,
+        },
       });
     }
 
@@ -175,14 +195,16 @@ exports.paymentStatusUpdate = async (req, res) => {
     if (investment.paymentRef && investment.paymentRef !== paymentReference) {
       console.warn("⚠️ Payment reference mismatch:", {
         stored: investment.paymentRef,
-        received: paymentReference
+        received: paymentReference,
       });
       // Don't fail, just log warning and update
     }
 
     // Validate amount if provided
     if (amount && investment.amountInvested !== amount) {
-      console.warn(`⚠️ Amount mismatch: expected ${investment.amountInvested}, got ${amount}`);
+      console.warn(
+        `⚠️ Amount mismatch: expected ${investment.amountInvested}, got ${amount}`
+      );
       // Don't fail, just log warning
     }
 
@@ -190,7 +212,7 @@ exports.paymentStatusUpdate = async (req, res) => {
     if (userId && investment.userId !== userId) {
       console.warn("⚠️ UserId mismatch:", {
         stored: investment.userId,
-        received: userId
+        received: userId,
       });
       // Don't fail, just log warning
     }
@@ -198,10 +220,10 @@ exports.paymentStatusUpdate = async (req, res) => {
     // Update payment status and activate investment
     const updateData = {
       paymentRef: paymentReference,
-      paymentStatus: 'confirmed',
+      paymentStatus: "confirmed",
       paymentConfirmedAt: new Date(),
       // status: 'active', // Activate the investment on Admin request
-      activatedAt: new Date()
+      activatedAt: new Date(),
     };
 
     // Add certificate URL if provided
@@ -219,25 +241,24 @@ exports.paymentStatusUpdate = async (req, res) => {
       status: investment.status,
       paymentStatus: investment.paymentStatus,
       activatedAt: investment.activatedAt,
-      paymentConfirmedAt: investment.paymentConfirmedAt
+      paymentConfirmedAt: investment.paymentConfirmedAt,
     });
 
-    res.json({ 
-      message: "Payment confirmed", 
+    res.json({
+      message: "Payment confirmed",
       investment: {
         id: investment._id,
         status: investment.status,
         paymentStatus: investment.paymentStatus,
         activatedAt: investment.activatedAt,
         paymentConfirmedAt: investment.paymentConfirmedAt,
-        certificateUrl: investment.certificateUrl
-      }
+        certificateUrl: investment.certificateUrl,
+      },
     });
-
   } catch (err) {
-    console.error('❌ Error in paymentStatusUpdate:', err.message);
-    console.error('❌ Stack trace:', err.stack);
-    res.status(500).json({ message: 'Server error', error: err.message });
+    console.error("❌ Error in paymentStatusUpdate:", err.message);
+    console.error("❌ Stack trace:", err.stack);
+    res.status(500).json({ message: "Server error", error: err.message });
   }
 };
 
@@ -253,18 +274,18 @@ exports.activateInvestment = async (req, res) => {
     // Find investment
     const investment = await Investment.findById(investmentId);
     if (!investment) {
-      return res.status(404).json({ 
+      return res.status(404).json({
         success: false,
-        message: "Investment not found" 
+        message: "Investment not found",
       });
     }
 
     // Check if already active
     if (investment.status === "active") {
-      return res.status(200).json({ 
+      return res.status(200).json({
         success: true,
         message: "Investment already active",
-        investment
+        investment,
       });
     }
 
@@ -276,28 +297,34 @@ exports.activateInvestment = async (req, res) => {
     console.log(`🔄 Processing investment activation for ID: ${investmentId}`);
 
     // Generate certificate
-    const certificateResult = await createInvestmentCertificate(investment, user);
-    
+    const certificateResult = await createInvestmentCertificate(
+      investment,
+      user
+    );
+
     if (!certificateResult.success) {
-      console.error('❌ Certificate generation failed:', certificateResult.error);
+      console.error(
+        "❌ Certificate generation failed:",
+        certificateResult.error
+      );
       return res.status(200).json({
         success: true,
         message: "Investment activated but certificate generation failed",
         investment,
-        certificateError: certificateResult.message
+        certificateError: certificateResult.message,
       });
     }
 
     // Send certificate email
     const emailResult = await sendCertificateEmail(
       user.email,
-      user.name || user.firstName || 'Valued Investor',
+      user.name || user.firstName || "Valued Investor",
       investment,
       certificateResult.filePath,
       {
-        dashboardUrl: `${process.env.CLIENT_URL}/dashboard` || '#',
-        companyName: process.env.COMPANY_NAME || 'Investment Platform',
-        supportEmail: process.env.SUPPORT_EMAIL
+        dashboardUrl: `${process.env.CLIENT_URL}/dashboard` || "#",
+        companyName: process.env.COMPANY_NAME || "Investment Platform",
+        supportEmail: process.env.SUPPORT_EMAIL,
       }
     );
 
@@ -307,68 +334,83 @@ exports.activateInvestment = async (req, res) => {
     }, 10000); // Clean up after 10 seconds
 
     if (!emailResult.success) {
-      console.error('❌ Email sending failed:', emailResult.error);
+      console.error("❌ Email sending failed:", emailResult.error);
       return res.status(200).json({
         success: true,
-        message: "Investment activated and certificate generated but email failed",
+        message:
+          "Investment activated and certificate generated but email failed",
         investment,
         certificateGenerated: true,
-        emailError: emailResult.message
+        emailError: emailResult.message,
       });
     }
 
-    console.log(`✅ Investment ${investmentId} activated successfully with certificate sent`);
-    
-    res.json({ 
+    console.log(
+      `✅ Investment ${investmentId} activated successfully with certificate sent`
+    );
+
+    res.json({
       success: true,
-      message: "Investment activated and certificate sent successfully", 
+      message: "Investment activated and certificate sent successfully",
       investment,
       certificateGenerated: true,
       emailSent: true,
-      emailId: emailResult.messageId
+      emailId: emailResult.messageId,
     });
-
   } catch (error) {
     console.error("❌ Error activating investment:", error.message);
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
-      message: "Server error", 
-      error: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'
+      message: "Server error",
+      error:
+        process.env.NODE_ENV === "development"
+          ? error.message
+          : "Internal server error",
     });
   }
 };
 
 exports.verifyInvestment = async (req, res) => {
   try {
-    const { investmentId, expectedCategory, expectedAmount, expectedUserId } = req.body;
+    const { investmentId, expectedCategory, expectedAmount, expectedUserId } =
+      req.body;
 
     const investment = await Investment.findById(investmentId);
     if (!investment) {
-      return res.status(404).json({ message: 'Investment not found' });
+      return res.status(404).json({ message: "Investment not found" });
     }
 
     const errors = [];
 
-    if (expectedCategory && investment.category.toLowerCase() !== expectedCategory.toLowerCase()) {
-      errors.push(`Category mismatch: expected ${expectedCategory}, got ${investment.category}`);
+    if (
+      expectedCategory &&
+      investment.category.toLowerCase() !== expectedCategory.toLowerCase()
+    ) {
+      errors.push(
+        `Category mismatch: expected ${expectedCategory}, got ${investment.category}`
+      );
     }
 
     if (expectedAmount && investment.amountInvested !== expectedAmount) {
-      errors.push(`Amount mismatch: expected ${expectedAmount}, got ${investment.amountInvested}`);
+      errors.push(
+        `Amount mismatch: expected ${expectedAmount}, got ${investment.amountInvested}`
+      );
     }
 
     if (expectedUserId && investment.userId !== expectedUserId) {
-      errors.push(`UserId mismatch: expected ${expectedUserId}, got ${investment.userId}`);
+      errors.push(
+        `UserId mismatch: expected ${expectedUserId}, got ${investment.userId}`
+      );
     }
 
     if (errors.length > 0) {
-      return res.status(400).json({ message: 'Validation failed', errors });
+      return res.status(400).json({ message: "Validation failed", errors });
     }
 
-    res.json({ message: 'Investment verified successfully', investment });
+    res.json({ message: "Investment verified successfully", investment });
   } catch (err) {
-    console.error('Error verifying investment:', err.message);
-    res.status(500).json({ message: 'Server error' });
+    console.error("Error verifying investment:", err.message);
+    res.status(500).json({ message: "Server error" });
   }
 };
 
@@ -390,7 +432,7 @@ exports.getAllInvestments = async (req, res) => {
     res.status(200).json({
       success: true,
       count: investments.length,
-      data: investments
+      data: investments,
     });
   } catch (error) {
     console.error("Error in getAllInvestments:", error);
@@ -403,12 +445,14 @@ exports.getUserInvestments = async (req, res) => {
   try {
     const userId = req.user.id; // Extracted from JWT
 
-    const investments = await Investment.find({ userId }).sort({ createdAt: -1 });
+    const investments = await Investment.find({ userId }).sort({
+      createdAt: -1,
+    });
 
     res.status(200).json({
       success: true,
       count: investments.length,
-      data: investments
+      data: investments,
     });
   } catch (error) {
     console.error("Error in getUserInvestments:", error);
@@ -424,11 +468,16 @@ exports.getSingleInvestment = async (req, res) => {
     const investment = await Investment.findById(id);
 
     if (!investment) {
-      return res.status(404).json({ success: false, message: "Investment not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Investment not found" });
     }
 
     // Optional: ensure only owner or admin can view
-    if (req.user.role !== 'admin' && investment.userId.toString() !== req.user.id) {
+    if (
+      req.user.role !== "admin" &&
+      investment.userId.toString() !== req.user.id
+    ) {
       return res.status(403).json({ success: false, message: "Unauthorized" });
     }
 
@@ -445,25 +494,29 @@ exports.updateInvestmentStatus = async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
 
-    const allowedStatuses = ['pending', 'active', 'completed', 'cancelled'];
+    const allowedStatuses = ["pending", "active", "completed", "cancelled"];
     if (!allowedStatuses.includes(status)) {
-      return res.status(400).json({ success: false, message: "Invalid status" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid status" });
     }
 
     const investment = await Investment.findById(id);
     if (!investment) {
-      return res.status(404).json({ success: false, message: "Investment not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Investment not found" });
     }
 
     investment.status = status;
 
     // If investment is being activated, set startDate
-    if (status === 'active' && !investment.startDate) {
+    if (status === "active" && !investment.startDate) {
       investment.startDate = new Date();
     }
 
     // If investment is completed, set endDate
-    if (status === 'completed' && !investment.endDate) {
+    if (status === "completed" && !investment.endDate) {
       investment.endDate = new Date();
     }
 
@@ -472,9 +525,8 @@ exports.updateInvestmentStatus = async (req, res) => {
     res.status(200).json({
       success: true,
       message: `Investment status updated to ${status}`,
-      data: investment
+      data: investment,
     });
-
   } catch (error) {
     console.error("Error in updateInvestmentStatus:", error);
     res.status(500).json({ success: false, message: "Server Error" });
